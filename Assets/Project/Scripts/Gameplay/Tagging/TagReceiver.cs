@@ -6,6 +6,8 @@ public class TagReceiver : MonoBehaviour
     [Header("Round Controller")]
     [SerializeField] private RoundController roundController;
 
+    [SerializeField] private Animator animator;
+
     [Header("Tag VFX")]
     [SerializeField] private ParticleSystem tagSmokeMain;
     [SerializeField] private Transform tagSmokePoint;
@@ -25,7 +27,7 @@ public class TagReceiver : MonoBehaviour
         if (!RoundIsPlaying)
             return;
 
-        // Play tag smoke effectg
+        if (animator != null) animator.SetTrigger("Tagged");
         if (tagSmokeMain != null)
         {
             FollowTarget.Bind(tagSmokeMain, tagSmokePoint, null);

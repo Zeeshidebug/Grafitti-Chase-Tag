@@ -426,8 +426,86 @@ ModelImporter:
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
       curves: []
       events: []
-      transformMask: []
-      maskType: 3
+      transformMask:
+      - path: ''
+        weight: 1
+      - path: Armature
+        weight: 1
+      - path: Armature/Bone
+        weight: 1
+      - path: Armature/Bone/Spine
+        weight: 1
+      - path: Armature/Bone/Spine/BoneSprayPaint.L
+        weight: 1
+      - path: Armature/Bone/Spine/BoneSprayPaint.L/L.SprayPaint
+        weight: 1
+      - path: Armature/Bone/Spine/BoneSprayPaint2.R
+        weight: 1
+      - path: Armature/Bone/Spine/BoneSprayPaint2.R/R.SprayPaint
+        weight: 1
+      - path: Armature/Bone/Spine/Chest
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Neck
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Neck/Head
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.L
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.L/UpperArm.L
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.L/UpperArm.L/Forearm.L
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.L/UpperArm.L/Forearm.L/Hand.L
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.L/UpperArm.L/Forearm.L/Hand.L/Finger.L
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.L/UpperArm.L/Forearm.L/Hand.L/Finger.L/Finger2.L
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.L/UpperArm.L/Forearm.L/Hand.L/Thumb.L
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.L/UpperArm.L/Forearm.L/Hand.L/Thumb.L/Thumb2.L
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.R
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.R/UpperArm.R
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.R/UpperArm.R/Forearm.R
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.R/UpperArm.R/Forearm.R/Hand.R
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.R/UpperArm.R/Forearm.R/Hand.R/Finger.R
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.R/UpperArm.R/Forearm.R/Hand.R/Finger.R/Finger2.R
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.R/UpperArm.R/Forearm.R/Hand.R/Thumb.R
+        weight: 0
+      - path: Armature/Bone/Spine/Chest/Shoulder.R/UpperArm.R/Forearm.R/Hand.R/Thumb.R/Thumb2.R
+        weight: 0
+      - path: Armature/Bone/Thigh.L
+        weight: 0
+      - path: Armature/Bone/Thigh.L/Calf.L
+        weight: 0
+      - path: Armature/Bone/Thigh.L/Calf.L/Angkle.L
+        weight: 0
+      - path: Armature/Bone/Thigh.L/Calf.L/Angkle.L/Toe.L
+        weight: 0
+      - path: Armature/Bone/Thigh.R
+        weight: 0
+      - path: Armature/Bone/Thigh.R/Calf.R
+        weight: 0
+      - path: Armature/Bone/Thigh.R/Calf.R/Angkle.R
+        weight: 0
+      - path: Armature/Bone/Thigh.R/Calf.R/Angkle.R/Toe.R
+        weight: 0
+      - path: Armature/Face_Controller
+        weight: 0
+      - path: Body
+        weight: 0
+      - path: Body.001
+        weight: 0
+      - path: Body.002
+        weight: 0
+      maskType: 0
       maskSource: {instanceID: 0}
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
@@ -1128,9 +1206,9 @@ ModelImporter:
       scale: {x: 1.0000004, y: 1.0000001, z: 1.0000001}
     - name: L.SprayPaint
       parentName: BoneSprayPaint.L
-      position: {x: 0.4576266, y: 0.057401583, z: -0.40025184}
-      rotation: {x: 0.06760263, y: 0.010844701, z: 0.060784306, w: 0.99579996}
-      scale: {x: 1.0000001, y: 1, z: 0.9999999}
+      position: {x: -0.00089718547, y: 0.0021699516, z: -0.000044382927}
+      rotation: {x: 0.04950868, y: 0.012458467, z: 0.06067219, w: 0.9968513}
+      scale: {x: 0.010000001, y: 0.0100000035, z: 0.01}
     - name: BoneSprayPaint2.R
       parentName: Spine
       position: {x: -2.910383e-13, y: 0.0010823336, z: 0.00435152}
@@ -1138,7 +1216,7 @@ ModelImporter:
       scale: {x: 1.0000004, y: 1, z: 1}
     - name: R.SprayPaint
       parentName: BoneSprayPaint2.R
-      position: {x: -0.00006788799, y: -0.037382446, z: -0.013776168}
+      position: {x: -0.0004046025, y: 0.0024365997, z: 0.00012301207}
       rotation: {x: 0.13780954, y: 0.00007646804, z: -0.0010092844, w: 0.99045825}
       scale: {x: 0.010000003, y: 0.010000002, z: 0.010000003}
     - name: Thigh.L

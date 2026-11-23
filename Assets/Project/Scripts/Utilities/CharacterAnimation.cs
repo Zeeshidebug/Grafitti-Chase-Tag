@@ -4,7 +4,15 @@ public class CharacterAnimation : MonoBehaviour
 {
     [Header("Dependencies")]
     [SerializeField] private Animator animator;
-    [SerializeField] private PlayerMovementIntent movementIntent;
+    [SerializeField] private MonoBehaviour movementIntent;
+    private ICharacterMovementIntent intent;
+    private CharacterMovement movement;
+
+    private void Awake()
+    {
+        intent = movementIntent as ICharacterMovementIntent ?? GetComponent<ICharacterMovementIntent>();
+        movement = GetComponent<CharacterMovement>();
+    }
 
     private static readonly int MoveSpeedHash =
         Animator.StringToHash("MoveSpeed");
@@ -19,12 +27,14 @@ public class CharacterAnimation : MonoBehaviour
 
     private void UpdateLocomotionAnimation()
     {
+        if (animator == null || intent == null) return;
         float targetSpeed = 0f;
 
-        if (movementIntent.MovementDirection.sqrMagnitude > 0.001f)
+        bool canMove = movement == null || movement.isActiveAndEnabled;
+        if (canMove && intent.MovementDirection.sqrMagnitude > 0.001f)
         {
             targetSpeed =
-                movementIntent.Sprinting
+                intent.Sprinting
                     ? 1f
                     : 0.5f;
         }
@@ -36,9 +46,8 @@ public class CharacterAnimation : MonoBehaviour
             Time.deltaTime
         );
 
-        animator.SetFloat(
-            StrafeHash,
-            movementIntent.StrafeAmount
-        );
+        float strafe = intent is PlayerMovementIntent player ? player.StrafeAmount :
+            Vector3.Dot(intent.MovementDirection.normalized, transform.right);
+        animator.SetFloat(StrafeHash, canMove ? strafe : 0f);
     }
 }

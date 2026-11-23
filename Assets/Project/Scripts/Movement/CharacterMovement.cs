@@ -20,8 +20,12 @@ public class CharacterMovement : MonoBehaviour
 
     [Header("Jump")]
     [SerializeField] private float jumpHeight = 2f;
+    [Tooltip("A passive fall must drop farther than this distance to play airborne and landing effects. Jumps and parkour launches keep their own timing.")]
+    [SerializeField, Min(0f)] private float minimumFallHeight = 0.5f;
     [SerializeField] private float highFallThreshold = 3f;
-    private float fallStartY;
+    private float fallPeakY;
+    private bool awaitingSpawnContact = true;
+    private bool traversalLandingPending;
     private bool trackingFall;
 
     [Header("Release Momentum")]
@@ -43,13 +47,14 @@ public class CharacterMovement : MonoBehaviour
     public float CurrentSpeed => currentSpeed;
     public Animator CharacterAnimator => animator;
     public event System.Action Jumped;
+    public event System.Action Landed;
     public float SprintSpeed => sprintSpeed;
     public float JumpHeight => jumpHeight;
     public Vector3 CurrentVelocity { get; private set; }
     public float VerticalVelocity => verticalVelocity;
     private Vector3 releaseMomentum;
     private bool jumpAnimationActive;
-    private bool hasLeftGround;
+
 
     private void Awake()
     {
@@ -57,6 +62,7 @@ public class CharacterMovement : MonoBehaviour
         movementIntent = GetComponent<ICharacterMovementIntent>();
         currentSpeed = moveSpeed;
         characterState = GetComponent<CharacterState>();
+        characterState.Changed += OnLocomotionChanged;
         staminaSystem = GetComponent<StaminaSystem>();
         slideExecutor = GetComponent<SlideExecutor>();
         poleSpinExecutor = GetComponent<PoleSpinExecutor>();
@@ -75,6 +81,11 @@ public class CharacterMovement : MonoBehaviour
             enabled = false;
             return;
         }
+    }
+
+    private void OnDestroy()
+    {
+        if (characterState != null) characterState.Changed -= OnLocomotionChanged;
     }
 
     public void SpawnAt(Transform marker)
@@ -120,14 +131,15 @@ public class CharacterMovement : MonoBehaviour
         if (ticTacExecutor != null && ticTacExecutor.IsExecuting)
             ticTacExecutor.FinishTicTac();
 
+        characterState.SetState(LocomotionState.Grounded);
         currentSpeed = moveSpeed;
         verticalVelocity = 0f;
         CurrentVelocity = Vector3.zero;
         releaseMomentum = Vector3.zero;
         trackingFall = false;
         jumpAnimationActive = false;
-        hasLeftGround = false;
-        characterState.SetState(LocomotionState.Grounded);
+        awaitingSpawnContact = true;
+        traversalLandingPending = false;
 
         buffNerfController?.ResetForRound();
         staminaSystem?.ResetForRound();
@@ -143,7 +155,7 @@ public class CharacterMovement : MonoBehaviour
             aiIntent.SetMovementIntent(Vector3.zero, transform.forward);
             aiIntent.SetJumpPressed(false);
         }
-        GetComponent<JumpVFXController>()?.ResetForRound();
+
 
         if (animator != null && animator.runtimeAnimatorController != null)
         {
@@ -181,9 +193,9 @@ public class CharacterMovement : MonoBehaviour
             return;
         }
 
-        UpdateLocomotionState();
-
+        float previousY = transform.position.y;
         HandleMovement();
+        UpdateGroundContact(previousY);
         HandleRotation();
         HandleGravity();
         HandleStaminaRegeneration();
@@ -310,64 +322,102 @@ public class CharacterMovement : MonoBehaviour
         verticalVelocity += gravity * Time.deltaTime;
     }
 
-    private void UpdateLocomotionState()
+    private static bool OwnsTraversalPose(LocomotionState state)
     {
-        if (characterState.CurrentState == LocomotionState.Vaulting ||
-            characterState.CurrentState == LocomotionState.Sliding ||
-            characterState.CurrentState == LocomotionState.PoleSpinning ||
-            characterState.CurrentState == LocomotionState.WallRebounding ||
-            characterState.CurrentState == LocomotionState.Climbing)
-        {
-            return;
-        }
-
-        if (!characterController.isGrounded)
-        {
-            if (jumpAnimationActive)
-            {
-                hasLeftGround = true;
-            }
-
-            if (!trackingFall)
-            {
-                fallStartY = transform.position.y;
-                trackingFall = true;
-            }
-
-            characterState.SetState(
-                LocomotionState.Airborne
-            );
-
-            return;
-        }
-
-        if (jumpAnimationActive && hasLeftGround)
-        {
-            if (trackingFall)
-            {
-                float fallDistance =
-                    fallStartY - transform.position.y;
-
-                if (fallDistance >= highFallThreshold)
-                {
-                    animator.SetTrigger("HighJumpOut");
-                }
-                else if (jumpAnimationActive && hasLeftGround)
-                {
-                    animator.SetTrigger("JumpOut");
-                }
-
-                trackingFall = false;
-            }
-
-            jumpAnimationActive = false;
-            hasLeftGround = false;
-        }
-
-        characterState.SetState(
-            LocomotionState.Grounded
-        );
+        return state == LocomotionState.Vaulting || state == LocomotionState.Climbing ||
+               state == LocomotionState.Sliding || state == LocomotionState.PoleSpinning ||
+               state == LocomotionState.WallRebounding;
     }
+
+    private void OnLocomotionChanged(LocomotionState previous, LocomotionState next)
+    {
+        bool ownsPose = OwnsTraversalPose(next);
+        if (animator != null)
+            animator.SetBool("TraversalActive", ownsPose);
+
+        if (ownsPose || next == LocomotionState.TicTacing)
+        {
+            if (ownsPose && ticTacExecutor != null && ticTacExecutor.IsExecuting)
+                ticTacExecutor.FinishTicTac();
+            if (animator != null)
+            {
+                animator.SetBool("Airborne", false);
+                animator.ResetTrigger("JumpIn");
+                animator.ResetTrigger("JumpOut");
+                animator.ResetTrigger("HighJumpOut");
+            }
+            jumpAnimationActive = next == LocomotionState.TicTacing || next == LocomotionState.WallRebounding;
+            traversalLandingPending = false;
+            awaitingSpawnContact = false;
+            if (next != LocomotionState.WallRebounding) trackingFall = false;
+        }
+        if (previous == LocomotionState.Climbing || previous == LocomotionState.Vaulting)
+        {
+            // The executor moved the capsule along its own path. Retire the
+            // approach jump and let the next downward Move confirm support.
+            verticalVelocity = -2f;
+            traversalLandingPending = true;
+        }
+        if (next == LocomotionState.Airborne &&
+            (previous == LocomotionState.PoleSpinning || previous == LocomotionState.WallRebounding))
+            jumpAnimationActive = true;
+    }
+
+    private void UpdateGroundContact(float previousY)
+    {
+        var state = characterState.CurrentState;
+        bool rebound = state == LocomotionState.WallRebounding;
+        if (OwnsTraversalPose(state) && !rebound) return;
+
+        bool grounded = characterController.isGrounded;
+        float y = transform.position.y;
+        if (!grounded)
+        {
+            fallPeakY = trackingFall ? Mathf.Max(fallPeakY, y) : Mathf.Max(previousY, y);
+            trackingFall = true;
+        }
+
+        // Include the displacement of the Move that makes ground contact.
+        // A short final step can be what takes the drop past the threshold.
+        float dropHeight = trackingFall ? fallPeakY - y : 0f;
+        if (dropHeight > characterController.skinWidth) awaitingSpawnContact = false;
+        if (dropHeight > minimumFallHeight) jumpAnimationActive = true;
+
+        if (!grounded)
+        {
+            if (!rebound)
+            {
+                characterState.SetState(LocomotionState.Airborne);
+                if (animator != null)
+                    animator.SetBool("Airborne", !awaitingSpawnContact && (jumpAnimationActive || traversalLandingPending));
+            }
+            return;
+        }
+
+        // A launch accepted during Move has not yet taken its first upward step.
+        if (verticalVelocity > 0f && !trackingFall &&
+            (jumpAnimationActive || state == LocomotionState.TicTacing)) return;
+
+        bool landed = traversalLandingPending || (trackingFall && jumpAnimationActive && !awaitingSpawnContact);
+        if (ticTacExecutor.IsExecuting) ticTacExecutor.FinishTicTac();
+        if (!rebound) characterState.SetState(LocomotionState.Grounded);
+        if (animator != null) animator.SetBool("Airborne", false);
+        if (landed)
+        {
+            bool highFall = trackingFall && dropHeight >= highFallThreshold;
+            if (animator != null)
+            {
+                animator.ResetTrigger("JumpIn");
+                animator.SetTrigger(highFall ? "HighJumpOut" : "JumpOut");
+            }
+            Landed?.Invoke();
+        }
+        trackingFall = false;
+        traversalLandingPending = false;
+        jumpAnimationActive = false;
+        if (CurrentVelocity.y < 0f) awaitingSpawnContact = false;
+    }
+
     private float CalculateFinalSpeed()
     {
         float baseSpeed;
@@ -443,10 +493,14 @@ public class CharacterMovement : MonoBehaviour
 
         verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
         jumpAnimationActive = true;
-        hasLeftGround = false;
+        awaitingSpawnContact = false;
 
         if (animator != null)
+        {
+            animator.ResetTrigger("JumpOut");
+            animator.ResetTrigger("HighJumpOut");
             animator.SetTrigger("JumpIn");
+        }
 
         Jumped?.Invoke();
         return true;

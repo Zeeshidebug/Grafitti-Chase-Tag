@@ -3,7 +3,10 @@ using UnityEngine;
 public class PlayerSprintEffectsController : MonoBehaviour
 {
     [Header("Main References")]
-    [SerializeField] private PlayerMovementIntent playerMovement;
+    [UnityEngine.Serialization.FormerlySerializedAs("playerMovement")]
+    [SerializeField] private MonoBehaviour movementSource;
+    private ICharacterMovementIntent intent;
+    private CharacterMovement movement;
 
     [Header("Ground State Reference")]
     [SerializeField] private CharacterState characterState;
@@ -20,9 +23,9 @@ public class PlayerSprintEffectsController : MonoBehaviour
 
     private void Awake()
     {
-        if (playerMovement == null) playerMovement = GetComponentInParent<PlayerMovementIntent>();
+        intent = movementSource as ICharacterMovementIntent ?? GetComponentInParent<ICharacterMovementIntent>();
         if (characterState == null) characterState = GetComponentInParent<CharacterState>();
-        var movement = GetComponentInParent<CharacterMovement>();
+        movement = GetComponentInParent<CharacterMovement>();
         var model = movement != null ? movement.CharacterAnimator : null;
         BindPoints(sprintParticles, sprintParticlePoints, model);
         BindPoints(sprintTrails, sprintTrailPoints, model);
@@ -42,16 +45,17 @@ public class PlayerSprintEffectsController : MonoBehaviour
 
     private void Update()
     {
-        if (playerMovement == null || characterState == null) return;
+        if (intent == null || characterState == null) return;
 
         bool isGrounded = characterState.CurrentState == LocomotionState.Grounded;
 
         bool isSliding = characterState.CurrentState == LocomotionState.Sliding;
         
-        bool shouldSpawnDust = (playerMovement.Sprinting && isGrounded) || isSliding;
+        bool canMove = movement == null || movement.isActiveAndEnabled;
+        bool shouldSpawnDust = canMove && ((intent.Sprinting && isGrounded) || isSliding);
 
         ToggleParticles(shouldSpawnDust);
-        ToggleTrails(playerMovement.Sprinting);
+        ToggleTrails(canMove && intent.Sprinting);
 
     }
 
