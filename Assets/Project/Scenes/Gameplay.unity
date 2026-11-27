@@ -31643,6 +31643,7 @@ MonoBehaviour:
   playerRoleText: {fileID: 877555203}
   enemyRoleText: {fileID: 1479379371}
   timerText: {fileID: 1508648008}
+  tokenSpawner: {fileID: 1814627817}
   chaserColor: {r: 1, g: 0, b: 0, a: 1}
   evaderColor: {r: 0, g: 1, b: 1, a: 1}
   playerRoleBackground: {fileID: 22396604}

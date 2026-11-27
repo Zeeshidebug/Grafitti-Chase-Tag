@@ -107,6 +107,7 @@ public class TaggingVFXController : MonoBehaviour
 
         yield return new WaitForSeconds(sprayStartTime);
 
+        AudioManager.PlayWorld(AudioManager.Cue.SprayTag, this);
         FollowTarget.Bind(sprayLeft, leftSprayPoint, null);
         FollowTarget.Bind(fogLeft, leftSprayPoint, null);
         FollowTarget.Bind(sprayRight, rightSprayPoint, null);
@@ -197,6 +198,7 @@ public class TaggingVFXController : MonoBehaviour
 
     public void ResetForRound()
     {
+        AudioManager.CancelWorld(this);
         if (sprayCoroutine != null)
         {
             StopCoroutine(sprayCoroutine);

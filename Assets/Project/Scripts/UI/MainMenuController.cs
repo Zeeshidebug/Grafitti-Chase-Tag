@@ -14,8 +14,8 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] private RoundIrisOverlay entryIris;
     [Tooltip("Disable when an intro will call RevealMenu after it finishes.")]
     [SerializeField] private bool autoRevealOnStart = true;
-    [Min(0f)] [SerializeField] private float entryHoldDuration = 0.12f;
-    [Min(0.01f)] [SerializeField] private float entryRevealDuration = 0.65f;
+    [Min(0f)][SerializeField] private float entryHoldDuration = 0.12f;
+    [Min(0.01f)][SerializeField] private float entryRevealDuration = 0.65f;
 
     [Header("Controls")]
     [SerializeField] private MenuButtonFeedback play;
@@ -56,6 +56,7 @@ public class MainMenuController : MonoBehaviour
             while (!revealRequested) yield return null;
             yield return new WaitForSecondsRealtime(Mathf.Max(0f, entryHoldDuration));
             EntryPhase = "Opening";
+            AudioManager.Play(AudioManager.Cue.SimpleWhoosh2, this);
             for (float elapsed = 0f; elapsed < entryRevealDuration; elapsed += Time.unscaledDeltaTime)
             {
                 entryIris.SetReveal(Mathf.SmoothStep(0f, 1f, elapsed / entryRevealDuration));
@@ -64,12 +65,12 @@ public class MainMenuController : MonoBehaviour
             entryIris.SetReveal(1f);
         }
         EntryPhase = "Ready";
-        IsTransitioning = false;
         if (events != null)
         {
             events.sendNavigationEvents = true;
             events.SetSelectedGameObject(play.gameObject);
         }
+        IsTransitioning = false;
     }
 
     // Safe before Start or when called repeatedly by a future intro/Timeline.
@@ -92,11 +93,17 @@ public class MainMenuController : MonoBehaviour
     private IEnumerator Transition(Destination destination, MenuButtonFeedback button)
     {
         IsTransitioning = true;
+        play.CancelHoverAudio();
+        credits.CancelHoverAudio();
+        back.CancelHoverAudio();
+        exit.CancelHoverAudio();
+        AudioManager.Play(AudioManager.Cue.ButtonClick, this);
         var events = EventSystem.current;
         events.sendNavigationEvents = false;
         wipe.raycastTarget = true;
         button.Stamp();
         yield return new WaitForSecondsRealtime(0.1f);
+        AudioManager.Play(AudioManager.Cue.TransitionOut, this);
         yield return Sweep(0f, 1f, 0.30f);
         yield return null; // Present a fully covered frame before Unity activates another scene.
 
@@ -123,6 +130,7 @@ public class MainMenuController : MonoBehaviour
             creditsPanel.SetActive(showCredits);
             events.SetSelectedGameObject((showCredits ? back : credits).gameObject);
         }
+        AudioManager.Play(AudioManager.Cue.TransitionIn, this);
         yield return Sweep(1f, 0f, 0.26f);
         wipe.raycastTarget = false;
         events.sendNavigationEvents = true;

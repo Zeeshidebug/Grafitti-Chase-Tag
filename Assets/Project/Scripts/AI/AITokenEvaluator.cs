@@ -116,13 +116,12 @@ public class AITokenEvaluator : MonoBehaviour
         BuffNerfToken[] activeTokens =
             Object.FindObjectsByType<BuffNerfToken>(FindObjectsSortMode.None);
 
-        DebugScannedTokenCount = activeTokens.Length;
-
         foreach (BuffNerfToken token in activeTokens)
         {
-            if (token == null || !token.gameObject.activeInHierarchy)
+            if (token == null || !token.IsAvailable)
                 continue;
 
+            DebugScannedTokenCount++;
             BuffNerfEffect effect = token.EffectData;
 
             if (!TryEvaluateToken(

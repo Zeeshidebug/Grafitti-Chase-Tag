@@ -75,6 +75,7 @@ public sealed class EndscreenPresentation : MonoBehaviour
             enemyBanner.anchoredPosition=Vector2.Lerp(enemyHome,eCenter,ease);
         });
         Phase = "Buildup";
+        AudioManager.Play(AudioManager.Cue.EndScreenBuildup, this);
         yield return Motion(buildupDuration,t =>
         {
             float intensity=t*t;
@@ -85,6 +86,7 @@ public sealed class EndscreenPresentation : MonoBehaviour
             enemyScore.rectTransform.anchoredPosition=scoreE-jitter;
         });
         Phase = "Burst";
+        AudioManager.Play(AudioManager.Cue.EndScreenBurst, this);
         playerScore.text=finalPlayer.ToString(); enemyScore.text=finalAI.ToString();
         playerScore.rectTransform.anchoredPosition=scoreP; enemyScore.rectTransform.anchoredPosition=scoreE;
         title.text="Game Concluded!";
@@ -103,6 +105,7 @@ public sealed class EndscreenPresentation : MonoBehaviour
         playerBanner.localScale=enemyBanner.localScale=title.transform.localScale=winner.transform.localScale=Vector3.one;
         Phase="Winner"; yield return Motion(winnerHold,null);
         Phase="Reveal";
+        AudioManager.Play(AudioManager.Cue.TransitionIn, this);
         showcase.Begin(PlayerWon || IsDraw, IsDraw);
         float direction=PlayerWon || IsDraw?1:-1;
         float width=panel.rect.width, height=panel.rect.height;

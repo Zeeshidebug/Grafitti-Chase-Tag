@@ -32,10 +32,14 @@ public class StaminaHUDController : MonoBehaviour
     private RectTransform warningTextTransform;
     private Vector2 originalWarningPosition;
 
+    private RoundController roundController;
+    private bool audioWasAllowed;
     private bool wasExhausted;
+    private bool CanPlayWarning => roundController == null || roundController.CurrentState == RoundState.Playing;
 
     private void Awake()
     {
+        TryGetComponent(out roundController);
         originalBarPosition = staminaBarTransform.anchoredPosition;
         warningTextTransform = warningText.rectTransform;
         originalWarningPosition = warningTextTransform.anchoredPosition;
@@ -48,6 +52,9 @@ public class StaminaHUDController : MonoBehaviour
 
     private void Update()
     {
+        bool canPlayWarning = CanPlayWarning;
+        if (!canPlayWarning && audioWasAllowed) StopWarningAudio();
+        audioWasAllowed = canPlayWarning;
         UpdateStaminaBar();
         HandleExhaustedState();
     }
@@ -71,6 +78,12 @@ public class StaminaHUDController : MonoBehaviour
 
         if (isExhausted)
         {
+            AudioManager.Cancel(AudioManager.Cue.LowStaminaCue, this, stopPlaying: true);
+            if (CanPlayWarning)
+            {
+                AudioManager.PlayGameplay(AudioManager.Cue.EmptyStaminaCue, this);
+                AudioManager.PlayGameplay(AudioManager.Cue.EmptyStamina, this);
+            }
             if (lowStaminaRoutine != null)
             {
                 StopCoroutine(lowStaminaRoutine);
@@ -82,6 +95,7 @@ public class StaminaHUDController : MonoBehaviour
         }
         else
         {
+            StopExhaustionAudio();
             if (exhaustedRoutine != null)
             {
                 StopCoroutine(exhaustedRoutine);
@@ -101,12 +115,15 @@ public class StaminaHUDController : MonoBehaviour
 
         if (lowStaminaRoutine != null)
             StopCoroutine(lowStaminaRoutine);
+        else if (CanPlayWarning)
+            AudioManager.PlayGameplay(AudioManager.Cue.LowStaminaCue, this);
 
         lowStaminaRoutine = StartCoroutine(LowStaminaFeedback());
     }
 
     public void ResetForRound()
     {
+        StopWarningAudio();
         StopAllCoroutines();
         lowStaminaRoutine = exhaustedRoutine = null;
         wasExhausted = false;
@@ -189,6 +206,7 @@ public class StaminaHUDController : MonoBehaviour
         }
 
         StopLowStaminaFeedback();
+        AudioManager.Cancel(AudioManager.Cue.LowStaminaCue, this);
         lowStaminaRoutine = null;
 
         if (!staminaSystem.IsExhausted)
@@ -236,11 +254,13 @@ public class StaminaHUDController : MonoBehaviour
 
     private void OnDisable()
     {
+        StopWarningAudio();
         if (lowStaminaRoutine != null)
             StopCoroutine(lowStaminaRoutine);
 
         if (exhaustedRoutine != null)
             StopCoroutine(exhaustedRoutine);
+        lowStaminaRoutine = exhaustedRoutine = null;
 
         if (staminaBarTransform != null)
             staminaBarTransform.anchoredPosition = originalBarPosition;
@@ -249,5 +269,17 @@ public class StaminaHUDController : MonoBehaviour
         if (staminaBorder != null) staminaBorder.color = Color.white;
         if (warningText != null)
             warningText.color = Color.white;
+    }
+
+    private void StopWarningAudio()
+    {
+        AudioManager.Cancel(AudioManager.Cue.LowStaminaCue, this, stopPlaying: true);
+        StopExhaustionAudio();
+    }
+
+    private void StopExhaustionAudio()
+    {
+        AudioManager.Cancel(AudioManager.Cue.EmptyStaminaCue, this);
+        AudioManager.Cancel(AudioManager.Cue.EmptyStamina, this, stopPlaying: true);
     }
 }

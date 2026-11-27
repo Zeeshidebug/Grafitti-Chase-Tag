@@ -73,6 +73,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BuffNerfToken
   effect: {fileID: 11400000, guid: d6c4dca644fe8b74fbd32020190ed59b, type: 2}
+  presentationRoot: {fileID: 3079636205999943381}
 --- !u!1 &1940663892390485135
 GameObject:
   m_ObjectHideFlags: 0

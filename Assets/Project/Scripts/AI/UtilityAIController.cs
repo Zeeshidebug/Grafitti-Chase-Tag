@@ -844,7 +844,7 @@ public class UtilityAIController : MonoBehaviour
         if (currentTokenTarget == null)
             return false;
 
-        if (!currentTokenTarget.gameObject.activeInHierarchy)
+        if (!currentTokenTarget.IsAvailable)
         {
             ClearTokenTarget();
             return false;

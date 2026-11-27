@@ -14,6 +14,7 @@ public sealed class MenuButtonFeedback : MonoBehaviour, IPointerEnterHandler, IP
 
     private Sprite normal;
     private bool hover, keyboardFocus, held;
+    private bool wasHighlighted;
     private float focus, press, hit;
 
     private void Awake() => normal = artwork.sprite;
@@ -21,6 +22,8 @@ public sealed class MenuButtonFeedback : MonoBehaviour, IPointerEnterHandler, IP
     private void OnDisable()
     {
         hover = keyboardFocus = held = false;
+        wasHighlighted = false;
+        CancelHoverAudio();
         focus = press = hit = 0f;
         Apply();
     }
@@ -69,6 +72,12 @@ public sealed class MenuButtonFeedback : MonoBehaviour, IPointerEnterHandler, IP
 
     public void Stamp() => hit = 1f;
 
+    public void CancelHoverAudio()
+    {
+        AudioManager.Cancel(AudioManager.Cue.HoverIn, this);
+        AudioManager.Cancel(AudioManager.Cue.HoverOut, this);
+    }
+
     private void Update()
     {
         float dt = Time.unscaledDeltaTime;
@@ -88,6 +97,13 @@ public sealed class MenuButtonFeedback : MonoBehaviour, IPointerEnterHandler, IP
         float f = Mathf.SmoothStep(0f, 1f, focus);
         var art = artwork.rectTransform;
         bool showHighlight = hover || keyboardFocus;
+        if (showHighlight != wasHighlighted)
+        {
+            wasHighlighted = showHighlight;
+            AudioManager.Cancel(showHighlight ? AudioManager.Cue.HoverOut : AudioManager.Cue.HoverIn, this);
+            if (isActiveAndEnabled && !menu.IsTransitioning)
+                AudioManager.Play(showHighlight ? AudioManager.Cue.HoverIn : AudioManager.Cue.HoverOut, this);
+        }
         artwork.sprite = showHighlight ? highlighted : normal;
         inkEcho.sprite = showHighlight ? normal : highlighted;
         art.anchoredPosition = new Vector2(16f * f + 4f * hit * Mathf.Sin(hit * 13f), 2f * f);

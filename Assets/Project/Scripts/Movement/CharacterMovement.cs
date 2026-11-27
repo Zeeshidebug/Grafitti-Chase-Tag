@@ -52,6 +52,8 @@ public class CharacterMovement : MonoBehaviour
     public float JumpHeight => jumpHeight;
     public Vector3 CurrentVelocity { get; private set; }
     public float VerticalVelocity => verticalVelocity;
+    public bool HasGroundSupport => !awaitingSpawnContact && characterController.isGrounded &&
+        characterState.CurrentState == LocomotionState.Grounded && !jumpAnimationActive;
     private Vector3 releaseMomentum;
     private bool jumpAnimationActive;
 
@@ -87,6 +89,8 @@ public class CharacterMovement : MonoBehaviour
     {
         if (characterState != null) characterState.Changed -= OnLocomotionChanged;
     }
+
+    private void OnDisable() => AudioManager.CancelWorld(this);
 
     public void SpawnAt(Transform marker)
     {
@@ -132,6 +136,7 @@ public class CharacterMovement : MonoBehaviour
             ticTacExecutor.FinishTicTac();
 
         characterState.SetState(LocomotionState.Grounded);
+        AudioManager.CancelWorld(this);
         currentSpeed = moveSpeed;
         verticalVelocity = 0f;
         CurrentVelocity = Vector3.zero;
@@ -331,6 +336,7 @@ public class CharacterMovement : MonoBehaviour
 
     private void OnLocomotionChanged(LocomotionState previous, LocomotionState next)
     {
+        UpdateTraversalAudio(previous, next);
         bool ownsPose = OwnsTraversalPose(next);
         if (animator != null)
             animator.SetBool("TraversalActive", ownsPose);
@@ -361,6 +367,30 @@ public class CharacterMovement : MonoBehaviour
         if (next == LocomotionState.Airborne &&
             (previous == LocomotionState.PoleSpinning || previous == LocomotionState.WallRebounding))
             jumpAnimationActive = true;
+    }
+
+    private void UpdateTraversalAudio(LocomotionState previous, LocomotionState next)
+    {
+        if (previous == LocomotionState.Grounded)
+            AudioManager.Cancel(AudioManager.Cue.Footstep, this);
+
+        if (previous == LocomotionState.Sliding)
+            AudioManager.Cancel(AudioManager.Cue.Slide, this, stopPlaying: true);
+        else if (previous == LocomotionState.PoleSpinning)
+            AudioManager.Cancel(AudioManager.Cue.PoleSpin, this, stopPlaying: true);
+        else if (previous == LocomotionState.Vaulting || previous == LocomotionState.Climbing)
+            AudioManager.Cancel(AudioManager.Cue.VaultClimb, this);
+
+        AudioManager.Cue? cue = next switch
+        {
+            LocomotionState.Vaulting or LocomotionState.Climbing => AudioManager.Cue.VaultClimb,
+            LocomotionState.TicTacing or LocomotionState.WallRebounding => AudioManager.Cue.Jump,
+            LocomotionState.Sliding => AudioManager.Cue.Slide,
+            LocomotionState.PoleSpinning => AudioManager.Cue.PoleSpin,
+            _ => null
+        };
+        if (cue.HasValue)
+            AudioManager.PlayWorld(cue.Value, this);
     }
 
     private void UpdateGroundContact(float previousY)
@@ -405,6 +435,7 @@ public class CharacterMovement : MonoBehaviour
         if (landed)
         {
             bool highFall = trackingFall && dropHeight >= highFallThreshold;
+            AudioManager.PlayWorld(highFall ? AudioManager.Cue.HighLanding : AudioManager.Cue.Landing, this);
             if (animator != null)
             {
                 animator.ResetTrigger("JumpIn");
@@ -503,6 +534,7 @@ public class CharacterMovement : MonoBehaviour
         }
 
         Jumped?.Invoke();
+        AudioManager.PlayWorld(AudioManager.Cue.Jump, this);
         return true;
     }
 

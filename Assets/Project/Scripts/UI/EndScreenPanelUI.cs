@@ -68,6 +68,7 @@ public class EndScreenPanelUI : MonoBehaviour
     {
         if (leaving || (presentation != null && !presentation.Ready)) return;
         leaving = true;
+        AudioManager.Play(AudioManager.Cue.ButtonClick, this);
         if (presentation != null) presentation.PrepareForExit();
         if (EventSystem.current != null)
         {
@@ -80,6 +81,7 @@ public class EndScreenPanelUI : MonoBehaviour
 
     private IEnumerator Load(string scene)
     {
+        AudioManager.Play(AudioManager.Cue.TransitionOut, this);
         if (exitWipe != null)
         {
             for (float elapsed = 0f; elapsed < exitWipeDuration; elapsed += Time.unscaledDeltaTime)

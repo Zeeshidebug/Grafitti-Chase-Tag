@@ -12,6 +12,15 @@ public class CharacterAnimation : MonoBehaviour
     {
         intent = movementIntent as ICharacterMovementIntent ?? GetComponent<ICharacterMovementIntent>();
         movement = GetComponent<CharacterMovement>();
+        if (animator != null && movement != null && animator.avatar != null &&
+            animator.avatar.isValid && animator.isHuman)
+        {
+            // Foot contacts need the evaluated pose even when the character is off camera.
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            if (!animator.TryGetComponent(out CharacterFootstepAudio footsteps))
+                footsteps = animator.gameObject.AddComponent<CharacterFootstepAudio>();
+            footsteps.Bind(animator, movement, GetComponent<CharacterController>());
+        }
     }
 
     private static readonly int MoveSpeedHash =

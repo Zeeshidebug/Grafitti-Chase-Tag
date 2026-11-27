@@ -49,6 +49,7 @@ public class TaggingController : MonoBehaviour
     public void ResetForRound()
     {
         cooldownTimer = 0f;
+        AudioManager.CancelWorld(this);
         taggingVFXController?.ResetForRound();
     }
 
@@ -141,6 +142,8 @@ public class TaggingController : MonoBehaviour
                 rangeMultiplier
             );
         }
+        else
+            AudioManager.PlayWorld(AudioManager.Cue.SprayTag, this);
 
         return true;
     }

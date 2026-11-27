@@ -30,7 +30,11 @@ public class BuffNerfSpawner : MonoBehaviour
     [SerializeField, Min(0.01f)] private float navigationTolerance = 0.5f;
     private NavMeshPath spawnPath;
 
-    private readonly List<GameObject> spawnedTokens = new();
+    private readonly List<BuffNerfToken> spawnedTokens = new();
+    private readonly List<BuffNerfToken> retiringTokens = new();
+
+    public event System.Action<int> TokensSpawned;
+    public event System.Action SpawningStopped;
 
     private Coroutine spawnRoutine;
     private bool isSpawning;
@@ -40,11 +44,18 @@ public class BuffNerfSpawner : MonoBehaviour
         if (isSpawning)
             return;
 
+        RemoveTokens(retiringTokens);
         isSpawning = true;
         spawnRoutine = StartCoroutine(SpawnRoutine());
     }
 
     public void StopSpawning()
+    {
+        StopSpawnRoutine();
+        DespawnCurrentBatch();
+    }
+
+    private void StopSpawnRoutine()
     {
         isSpawning = false;
 
@@ -54,7 +65,8 @@ public class BuffNerfSpawner : MonoBehaviour
             spawnRoutine = null;
         }
 
-        ClearSpawnedTokens();
+        AudioManager.CancelWorld(this);
+        SpawningStopped?.Invoke();
     }
 
     private IEnumerator SpawnRoutine()
@@ -66,7 +78,7 @@ public class BuffNerfSpawner : MonoBehaviour
             if (!isSpawning)
                 yield break;
 
-            ClearSpawnedTokens();
+            DespawnCurrentBatch();
             SpawnBatch();
         }
 
@@ -115,9 +127,13 @@ public class BuffNerfSpawner : MonoBehaviour
                 transform
             );
 
-            spawnedTokens.Add(token.gameObject);
+            token.BindSpawner(this);
+            spawnedTokens.Add(token);
             spawnedCount++;
         }
+
+        if (spawnedCount > 0)
+            TokensSpawned?.Invoke(spawnedCount);
 
         Debug.Log(
             $"BuffNerfSpawner: Spawned {spawnedCount}/" +
@@ -229,7 +245,7 @@ public class BuffNerfSpawner : MonoBehaviour
 
     private bool IsTooCloseToOtherTokens(Vector3 position)
     {
-        foreach (GameObject token in spawnedTokens)
+        foreach (BuffNerfToken token in spawnedTokens)
         {
             if (token == null)
                 continue;
@@ -262,15 +278,26 @@ public class BuffNerfSpawner : MonoBehaviour
         );
     }
 
-    private void ClearSpawnedTokens()
+    private void DespawnCurrentBatch()
     {
-        foreach (GameObject token in spawnedTokens)
+        retiringTokens.RemoveAll(token => token == null);
+        foreach (BuffNerfToken token in spawnedTokens)
+        {
+            if (token == null) continue;
+            token.BeginDespawn();
+            retiringTokens.Add(token);
+        }
+        spawnedTokens.Clear();
+    }
+
+    private static void RemoveTokens(List<BuffNerfToken> tokens)
+    {
+        foreach (BuffNerfToken token in tokens)
         {
             if (token != null)
-                Destroy(token);
+                token.RemoveImmediately();
         }
-
-        spawnedTokens.Clear();
+        tokens.Clear();
     }
 
     private void Shuffle<T>(List<T> list)
@@ -286,7 +313,9 @@ public class BuffNerfSpawner : MonoBehaviour
 
     private void OnDisable()
     {
-        StopSpawning();
+        StopSpawnRoutine();
+        RemoveTokens(spawnedTokens);
+        RemoveTokens(retiringTokens);
     }
 
     private void OnDrawGizmosSelected()
