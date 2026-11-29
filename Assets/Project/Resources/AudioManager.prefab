@@ -47,6 +47,12 @@ MonoBehaviour:
   masterVolume: 1
   sfxVolume: 1
   bgmVolume: 1
+  mainMenuBgm: {fileID: 8300000, guid: dea46e1faa184a149bf00496682902bf, type: 3}
+  endScreenBgm: {fileID: 8300000, guid: 8092a4fab302e7c42a57d150b58d4e25, type: 3}
+  gameplayBgm: {fileID: 8300000, guid: b2d11880dcd22b0429ab5a57792d21fd, type: 3}
+  gameplayEndingBgm: {fileID: 8300000, guid: 2715b82c67d85034aad41cbdb3ab6113, type: 3}
+  menuMusicGap: 1.5
+  taggedMusicFade: 0.35
   SimpleWhoosh1:
     clip: {fileID: 8300000, guid: 8ef848f33e57e794fa4fd1c0d64ecfb0, type: 3}
     offset: 0

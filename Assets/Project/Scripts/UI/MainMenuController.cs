@@ -65,6 +65,7 @@ public class MainMenuController : MonoBehaviour
             entryIris.SetReveal(1f);
         }
         EntryPhase = "Ready";
+        AudioManager.PlayMainMenuMusic(this);
         if (events != null)
         {
             events.sendNavigationEvents = true;
@@ -92,7 +93,11 @@ public class MainMenuController : MonoBehaviour
 
     private IEnumerator Transition(Destination destination, MenuButtonFeedback button)
     {
+        const float stampDuration = 0.10f;
+        const float coverDuration = 0.30f;
         IsTransitioning = true;
+        if (destination == Destination.Gameplay || destination == Destination.Exit)
+            AudioManager.FadeSceneMusic(this, stampDuration + coverDuration);
         play.CancelHoverAudio();
         credits.CancelHoverAudio();
         back.CancelHoverAudio();
@@ -102,9 +107,9 @@ public class MainMenuController : MonoBehaviour
         events.sendNavigationEvents = false;
         wipe.raycastTarget = true;
         button.Stamp();
-        yield return new WaitForSecondsRealtime(0.1f);
+        yield return new WaitForSecondsRealtime(stampDuration);
         AudioManager.Play(AudioManager.Cue.TransitionOut, this);
-        yield return Sweep(0f, 1f, 0.30f);
+        yield return Sweep(0f, 1f, coverDuration);
         yield return null; // Present a fully covered frame before Unity activates another scene.
 
         if (destination == Destination.Gameplay)

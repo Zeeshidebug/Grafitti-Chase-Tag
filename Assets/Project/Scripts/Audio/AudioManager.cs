@@ -77,6 +77,14 @@ public sealed class AudioManager : MonoBehaviour
     [SerializeField] private Sound nerfTokenPickup;
     [SerializeField] private Sound tokenDestroyed;
 
+    [Header("Background Music")]
+    [SerializeField] private AudioClip mainMenuBgm;
+    [SerializeField] private AudioClip endScreenBgm;
+    [SerializeField] private AudioClip gameplayBgm;
+    [SerializeField] private AudioClip gameplayEndingBgm;
+    [SerializeField, Min(0f)] private float menuMusicGap = 1.5f;
+    [SerializeField, Min(0f)] private float taggedMusicFade = 0.35f;
+
     private const string MasterKey = "Audio.MasterVolume";
     private const string SfxKey = "Audio.SfxVolume";
     private const string BgmKey = "Audio.BgmVolume";
@@ -84,6 +92,17 @@ public sealed class AudioManager : MonoBehaviour
     private readonly List<PendingSound> pending = new();
     private readonly List<Voice> voices = new();
     private AudioSource music;
+    private AudioSource endingMusic;
+    private MusicMode musicMode;
+    private Behaviour musicOwner;
+    private Scene musicScene;
+    private bool musicPaused;
+    private double repeatMusicAt = double.PositiveInfinity;
+    private float musicFadeDuration, musicFadeRemaining;
+    private float musicGain = 1f;
+    private int musicFadeStartFrame;
+
+    private enum MusicMode { None, Manual, Repeat, SceneExit, Round, Tagged, TimedOut }
 
     public static AudioManager Instance => instance;
 
@@ -156,9 +175,12 @@ public sealed class AudioManager : MonoBehaviour
         sfxVolume = ReadVolume(SfxKey, sfxVolume);
         bgmVolume = ReadVolume(BgmKey, bgmVolume);
         music = gameObject.AddComponent<AudioSource>();
+        endingMusic = gameObject.AddComponent<AudioSource>();
         music.playOnAwake = false;
         music.spatialBlend = 0f;
-        music.volume = masterVolume * bgmVolume;
+        endingMusic.playOnAwake = false;
+        endingMusic.spatialBlend = 0f;
+        UpdateMusicVolume();
         SceneManager.sceneUnloaded += OnSceneUnloaded;
     }
 
@@ -204,21 +226,168 @@ public sealed class AudioManager : MonoBehaviour
             StopMusic();
             return;
         }
-        if (music.clip == clip && music.isPlaying)
+        if (musicMode == MusicMode.Manual && music.clip == clip && music.isPlaying)
         {
             music.loop = loop;
             return;
         }
 
-        music.clip = clip;
-        music.loop = loop;
-        music.Play();
+        StopMusic();
+        musicMode = MusicMode.Manual;
+        PlayTrack(music, clip, loop);
     }
 
     public void StopMusic()
     {
         music.Stop();
         music.clip = null;
+        endingMusic.Stop();
+        endingMusic.clip = null;
+        musicMode = MusicMode.None;
+        musicOwner = null;
+        musicScene = default;
+        musicPaused = false;
+        repeatMusicAt = double.PositiveInfinity;
+        musicFadeDuration = musicFadeRemaining = 0f;
+        musicGain = 1f;
+        UpdateMusicVolume();
+    }
+
+    public static void PlayMainMenuMusic(Behaviour owner) =>
+        instance?.StartScopedMusic(owner, instance.mainMenuBgm, MusicMode.Repeat);
+
+    public static void PlayEndscreenMusic(Behaviour owner) =>
+        instance?.StartScopedMusic(owner, instance.endScreenBgm, MusicMode.Repeat);
+
+    public static void StartRoundMusic(RoundController round) =>
+        instance?.StartScopedMusic(round, instance.gameplayBgm, MusicMode.Round);
+
+    public static void EndRoundMusic(RoundController round, RoundWinner winner) =>
+        instance?.FinishRoundMusic(round, winner);
+
+    public static void FadeSceneMusic(Behaviour owner, float seconds)
+    {
+        if (instance == null || instance.musicOwner != owner || instance.musicMode != MusicMode.Repeat)
+            return;
+
+        instance.musicMode = MusicMode.SceneExit;
+        instance.FadePrimaryTrack(seconds);
+    }
+
+    private void StartScopedMusic(Behaviour owner, AudioClip track, MusicMode mode)
+    {
+        if (owner == null || !owner.isActiveAndEnabled) return;
+        StopMusic();
+        if (track == null && mode == MusicMode.Repeat) return;
+
+        musicMode = mode;
+        musicOwner = owner;
+        musicScene = owner.gameObject.scene;
+        PlayTrack(music, track);
+        SetMusicPaused(mode == MusicMode.Round && GameplayPauseController.IsPaused);
+    }
+
+    private void FinishRoundMusic(RoundController round, RoundWinner winner)
+    {
+        if (musicOwner != round || musicMode != MusicMode.Round) return;
+        if (winner == RoundWinner.Evader)
+        {
+            // The full round track already includes its own composed ending.
+            musicMode = MusicMode.TimedOut;
+            return;
+        }
+        if (winner != RoundWinner.Chaser) return;
+
+        musicMode = MusicMode.Tagged;
+        PlayTrack(endingMusic, gameplayEndingBgm);
+        if (musicPaused) endingMusic.Pause();
+        FadePrimaryTrack(taggedMusicFade);
+    }
+
+    private static void PlayTrack(AudioSource source, AudioClip track, bool loop = false)
+    {
+        if (track == null) return;
+        source.clip = track;
+        source.loop = loop;
+        source.Play();
+    }
+
+    private void FadePrimaryTrack(float seconds)
+    {
+        musicFadeDuration = musicFadeRemaining = Mathf.Max(0f, seconds);
+        musicFadeStartFrame = Time.frameCount;
+        if (musicFadeRemaining == 0f)
+            music.Stop();
+    }
+
+    private void SetMusicPaused(bool paused)
+    {
+        if (musicPaused == paused) return;
+        musicPaused = paused;
+        if (paused)
+        {
+            music.Pause();
+            endingMusic.Pause();
+        }
+        else
+        {
+            music.UnPause();
+            endingMusic.UnPause();
+        }
+    }
+
+    private void UpdateScopedMusic(bool gameplayPaused)
+    {
+        if (musicMode == MusicMode.None || musicMode == MusicMode.Manual) return;
+        if (musicOwner == null || !musicOwner.isActiveAndEnabled)
+        {
+            StopMusic();
+            return;
+        }
+
+        bool roundMusic = musicMode == MusicMode.Round || musicMode == MusicMode.Tagged || musicMode == MusicMode.TimedOut;
+        SetMusicPaused(roundMusic && gameplayPaused);
+        if (musicPaused) return;
+
+        if (musicFadeRemaining > 0f && Time.frameCount != musicFadeStartFrame)
+        {
+            float elapsed = musicMode == MusicMode.Tagged ? Time.deltaTime : Time.unscaledDeltaTime;
+            musicFadeRemaining = Mathf.Max(0f, musicFadeRemaining - elapsed);
+            musicGain = musicFadeRemaining / musicFadeDuration;
+            UpdateMusicVolume();
+            if (musicFadeRemaining == 0f) music.Stop();
+        }
+
+        if (musicMode == MusicMode.Repeat)
+        {
+            if (music.isPlaying || music.clip.loadState == AudioDataLoadState.Loading)
+            {
+                repeatMusicAt = double.PositiveInfinity;
+                return;
+            }
+
+            double now = AudioSettings.dspTime;
+            if (double.IsPositiveInfinity(repeatMusicAt))
+                repeatMusicAt = now + menuMusicGap;
+            if (now >= repeatMusicAt)
+            {
+                music.timeSamples = 0;
+                music.Play();
+                repeatMusicAt = double.PositiveInfinity;
+            }
+        }
+        else if ((musicMode == MusicMode.SceneExit || musicMode == MusicMode.Tagged || musicMode == MusicMode.TimedOut) &&
+                 !music.isPlaying && !endingMusic.isPlaying)
+        {
+            StopMusic();
+        }
+    }
+
+    private void UpdateMusicVolume()
+    {
+        float volume = masterVolume * bgmVolume;
+        music.volume = volume * musicGain;
+        endingMusic.volume = volume;
     }
 
     private void Request(Cue cue, Behaviour owner, bool followGameplayPause, bool worldSpace = false,
@@ -248,6 +417,7 @@ public sealed class AudioManager : MonoBehaviour
     private void LateUpdate()
     {
         bool paused = GameplayPauseController.IsPaused;
+        UpdateScopedMusic(paused);
         foreach (var voice in voices)
         {
             if (!voice.Active) continue;
@@ -345,6 +515,7 @@ public sealed class AudioManager : MonoBehaviour
 
     private void OnSceneUnloaded(Scene scene)
     {
+        if (musicScene == scene) StopMusic();
         pending.RemoveAll(request => request.Owner == null || request.Owner.gameObject.scene == scene);
         foreach (var voice in voices)
         {
@@ -372,7 +543,7 @@ public sealed class AudioManager : MonoBehaviour
         if (backingField == volume) return;
         backingField = volume;
         PlayerPrefs.SetFloat(key, volume);
-        music.volume = masterVolume * bgmVolume;
+        UpdateMusicVolume();
         foreach (var voice in voices)
             voice.Source.volume = masterVolume * sfxVolume;
     }

@@ -105,6 +105,7 @@ public sealed class EndscreenPresentation : MonoBehaviour
         playerBanner.localScale=enemyBanner.localScale=title.transform.localScale=winner.transform.localScale=Vector3.one;
         Phase="Winner"; yield return Motion(winnerHold,null);
         Phase="Reveal";
+        AudioManager.PlayEndscreenMusic(this);
         AudioManager.Play(AudioManager.Cue.TransitionIn, this);
         showcase.Begin(PlayerWon || IsDraw, IsDraw);
         float direction=PlayerWon || IsDraw?1:-1;

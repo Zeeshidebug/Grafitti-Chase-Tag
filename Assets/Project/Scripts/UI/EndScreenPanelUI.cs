@@ -82,6 +82,8 @@ public class EndScreenPanelUI : MonoBehaviour
     private IEnumerator Load(string scene)
     {
         AudioManager.Play(AudioManager.Cue.TransitionOut, this);
+        if (presentation != null)
+            AudioManager.FadeSceneMusic(presentation, exitWipe != null ? exitWipeDuration : 0.3f);
         if (exitWipe != null)
         {
             for (float elapsed = 0f; elapsed < exitWipeDuration; elapsed += Time.unscaledDeltaTime)

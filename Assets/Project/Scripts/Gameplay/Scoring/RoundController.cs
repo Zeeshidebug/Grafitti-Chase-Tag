@@ -46,6 +46,7 @@ public class RoundController : MonoBehaviour
     {
         PrepareRound();
         currentState = RoundState.Playing;
+        AudioManager.StartRoundMusic(this);
 
         buffNerfSpawner.StartSpawning();
     }
@@ -61,6 +62,7 @@ public class RoundController : MonoBehaviour
 
         roundWinner = winner;
         currentState = RoundState.Finished;
+        AudioManager.EndRoundMusic(this, winner);
 
         buffNerfSpawner.StopSpawning();
 
