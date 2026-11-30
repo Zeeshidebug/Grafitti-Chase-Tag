@@ -39,6 +39,7 @@ public class GameController : MonoBehaviour
     public int AIScore => scoreController.AIScore;
 
     public GameStatus Status => gameStatus;
+    public bool PlayerIsChaser => playerRoleController != null && playerRoleController.IsChaser;
 
     private void Start()
     {
@@ -229,6 +230,7 @@ public class GameController : MonoBehaviour
         gameStatus = GameStatus.Finished;
 
         MatchResultData.SaveResult(PlayerScore, AIScore);
+        PlayerRecords.RecordMatch(PlayerScore, AIScore);
 
         Debug.Log(
             $"MATCH FINISHED! " +

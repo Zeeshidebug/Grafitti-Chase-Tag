@@ -116,6 +116,7 @@ InitTestScene*.unity*
 # MD files are often used for documentation and may not be necessary to include in version control, depending on your project's needs.
 /[Aa]gent/
 *.md
+*.codegraph
 
 # Unity Recovery Files
 Assets/_Recovery/

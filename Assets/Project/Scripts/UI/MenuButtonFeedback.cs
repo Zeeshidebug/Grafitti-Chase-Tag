@@ -68,7 +68,7 @@ public sealed class MenuButtonFeedback : MonoBehaviour, IPointerEnterHandler, IP
         keyboardFocus = true;
         Apply();
     }
-    public void OnCancel(BaseEventData e) => menu.CloseCredits();
+    public void OnCancel(BaseEventData e) => menu.CloseSubmenu();
 
     public void Stamp() => hit = 1f;
 

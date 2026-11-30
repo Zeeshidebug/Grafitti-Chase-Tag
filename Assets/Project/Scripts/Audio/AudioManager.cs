@@ -92,6 +92,7 @@ public sealed class AudioManager : MonoBehaviour
     private readonly List<PendingSound> pending = new();
     private readonly List<Voice> voices = new();
     private AudioSource music;
+    private bool volumeSettingsDirty;
     private AudioSource endingMusic;
     private MusicMode musicMode;
     private Behaviour musicOwner;
@@ -543,6 +544,7 @@ public sealed class AudioManager : MonoBehaviour
         if (backingField == volume) return;
         backingField = volume;
         PlayerPrefs.SetFloat(key, volume);
+        volumeSettingsDirty = true;
         UpdateMusicVolume();
         foreach (var voice in voices)
             voice.Source.volume = masterVolume * sfxVolume;
@@ -550,7 +552,14 @@ public sealed class AudioManager : MonoBehaviour
 
     private void OnApplicationPause(bool paused)
     {
-        if (paused && instance == this) PlayerPrefs.Save();
+        if (paused && instance == this) SaveVolumeSettings();
+    }
+
+    public void SaveVolumeSettings()
+    {
+        if (!volumeSettingsDirty) return;
+        PlayerPrefs.Save();
+        volumeSettingsDirty = false;
     }
 
     private Sound GetSound(Cue cue) => cue switch
