@@ -15,9 +15,22 @@ public class PlayerInputHandler : MonoBehaviour
     public bool IsTagging { get; private set; }
 
     private InputSystem_Actions inputActions;
+    private bool waitForInteractionRelease;
+    private int ignorePressedActionsFrame = -1;
 
     public bool PausePressed => inputActions.Player.Pause.WasPressedThisFrame();
     public bool FreeCursorHeld => inputActions.Player.FreeCursor.IsPressed();
+
+    internal void BindRoundController(RoundController round)
+    {
+        if (roundController == null) roundController = round;
+    }
+
+    internal void IgnorePausedActionsUntilReleased()
+    {
+        waitForInteractionRelease = inputActions.Player.Interaction.IsPressed();
+        ignorePressedActionsFrame = Time.frameCount;
+    }
 
     private void Awake()
     {
@@ -44,15 +57,18 @@ public class PlayerInputHandler : MonoBehaviour
         var player = inputActions.Player;
         bool playing = !GameplayPauseController.IsPaused &&
             (roundController == null || roundController.CurrentState == RoundState.Playing);
-        bool canInteract = playing && !FreeCursorHeld;
+        bool acceptPress = playing && Time.frameCount != ignorePressedActionsFrame;
+        bool interactionHeld = player.Interaction.IsPressed();
+        if (!interactionHeld) waitForInteractionRelease = false;
+        bool canInteract = acceptPress && !FreeCursorHeld && !waitForInteractionRelease;
         MoveInput = playing ? player.Move.ReadValue<Vector2>() : Vector2.zero;
         SprintHeld = playing && player.Sprint.IsPressed();
-        JumpPressed = playing && player.Jump.WasPressedThisFrame();
+        JumpPressed = acceptPress && player.Jump.WasPressedThisFrame();
         DebugLog = inputActions.Player.DebugMenu.WasPressedThisFrame();
         DebugNext = inputActions.Player.DebugNext.WasPressedThisFrame();
         DebugPrevious = inputActions.Player.DebugPrevious.WasPressedThisFrame();
         Interaction = canInteract && player.Interaction.WasPressedThisFrame();
-        InteractionHeld = canInteract && player.Interaction.IsPressed();
-        IsTagging = canInteract && player.Tagging.WasPressedThisFrame();
+        InteractionHeld = canInteract && interactionHeld;
+        IsTagging = acceptPress && !FreeCursorHeld && player.Tagging.WasPressedThisFrame();
     }
 }

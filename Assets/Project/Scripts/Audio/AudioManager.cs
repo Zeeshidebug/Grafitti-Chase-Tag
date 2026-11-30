@@ -84,6 +84,7 @@ public sealed class AudioManager : MonoBehaviour
     [SerializeField] private AudioClip gameplayEndingBgm;
     [SerializeField, Min(0f)] private float menuMusicGap = 1.5f;
     [SerializeField, Min(0f)] private float taggedMusicFade = 0.35f;
+    [SerializeField, Range(10f, 22000f)] private float pauseMusicCutoff = 600f;
 
     private const string MasterKey = "Audio.MasterVolume";
     private const string SfxKey = "Audio.SfxVolume";
@@ -94,10 +95,13 @@ public sealed class AudioManager : MonoBehaviour
     private AudioSource music;
     private bool volumeSettingsDirty;
     private AudioSource endingMusic;
+    private AudioSource pauseMusic;
     private MusicMode musicMode;
     private Behaviour musicOwner;
     private Scene musicScene;
     private bool musicPaused;
+    private double pauseCopyAt = double.PositiveInfinity;
+    private int pauseRequestSample;
     private double repeatMusicAt = double.PositiveInfinity;
     private float musicFadeDuration, musicFadeRemaining;
     private float musicGain = 1f;
@@ -181,6 +185,12 @@ public sealed class AudioManager : MonoBehaviour
         music.spatialBlend = 0f;
         endingMusic.playOnAwake = false;
         endingMusic.spatialBlend = 0f;
+        var pauseEmitter = new GameObject("Paused Gameplay Music");
+        pauseEmitter.transform.SetParent(transform, false);
+        pauseMusic = pauseEmitter.AddComponent<AudioSource>();
+        pauseMusic.playOnAwake = false;
+        pauseMusic.spatialBlend = 0f;
+        pauseEmitter.AddComponent<AudioLowPassFilter>().cutoffFrequency = pauseMusicCutoff;
         UpdateMusicVolume();
         SceneManager.sceneUnloaded += OnSceneUnloaded;
     }
@@ -244,6 +254,7 @@ public sealed class AudioManager : MonoBehaviour
         music.clip = null;
         endingMusic.Stop();
         endingMusic.clip = null;
+        StopPauseCopy();
         musicMode = MusicMode.None;
         musicOwner = null;
         musicScene = default;
@@ -265,6 +276,62 @@ public sealed class AudioManager : MonoBehaviour
 
     public static void EndRoundMusic(RoundController round, RoundWinner winner) =>
         instance?.FinishRoundMusic(round, winner);
+
+    public static void BeginPauseMusic(RoundController round)
+    {
+        if (instance != null && round != null && instance.musicOwner == round)
+            instance.BeginPauseCopy();
+    }
+
+    public static void EndPauseMusic(RoundController round)
+    {
+        if (instance != null && round != null && instance.musicOwner == round)
+        {
+            instance.StopPauseCopy();
+            if (!GameplayPauseController.IsPaused)
+                instance.SetMusicPaused(false);
+        }
+    }
+
+    public static void AbandonRoundMusic(RoundController round)
+    {
+        if (instance != null && round != null && instance.musicOwner == round)
+            instance.StopMusic();
+    }
+
+    private void BeginPauseCopy()
+    {
+        bool copyCurrentTrack = musicMode == MusicMode.Round && music.isPlaying &&
+            music.clip != null && music.clip.samples > 0;
+        pauseRequestSample = copyCurrentTrack ? music.timeSamples : 0;
+        SetMusicPaused(true);
+        if (!copyCurrentTrack) return;
+
+        // Pause reaches the audio thread asynchronously. Let the mixer consume
+        // the pause command before using the held sample as the copy's anchor.
+        AudioSettings.GetDSPBufferSize(out int frames, out _);
+        pauseCopyAt = AudioSettings.dspTime + 2.0 * frames / Mathf.Max(1, AudioSettings.outputSampleRate);
+    }
+
+    private void StartPauseCopyWhenReady()
+    {
+        if (AudioSettings.dspTime < pauseCopyAt) return;
+        pauseCopyAt = double.PositiveInfinity;
+        if (musicMode != MusicMode.Round || music.clip == null) return;
+
+        pauseMusic.clip = music.clip;
+        pauseMusic.loop = true;
+        int heldSample = Mathf.Max(pauseRequestSample, music.timeSamples);
+        pauseMusic.timeSamples = Mathf.Clamp(heldSample, 0, pauseMusic.clip.samples - 1);
+        pauseMusic.Play();
+    }
+
+    private void StopPauseCopy()
+    {
+        pauseCopyAt = double.PositiveInfinity;
+        pauseMusic.Stop();
+        pauseMusic.clip = null;
+    }
 
     public static void FadeSceneMusic(Behaviour owner, float seconds)
     {
@@ -348,7 +415,11 @@ public sealed class AudioManager : MonoBehaviour
 
         bool roundMusic = musicMode == MusicMode.Round || musicMode == MusicMode.Tagged || musicMode == MusicMode.TimedOut;
         SetMusicPaused(roundMusic && gameplayPaused);
-        if (musicPaused) return;
+        if (musicPaused)
+        {
+            StartPauseCopyWhenReady();
+            return;
+        }
 
         if (musicFadeRemaining > 0f && Time.frameCount != musicFadeStartFrame)
         {
@@ -389,6 +460,7 @@ public sealed class AudioManager : MonoBehaviour
         float volume = masterVolume * bgmVolume;
         music.volume = volume * musicGain;
         endingMusic.volume = volume;
+        pauseMusic.volume = volume;
     }
 
     private void Request(Cue cue, Behaviour owner, bool followGameplayPause, bool worldSpace = false,

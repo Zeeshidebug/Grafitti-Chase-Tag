@@ -12,6 +12,9 @@ public sealed class MenuButtonFeedback : MonoBehaviour, IPointerEnterHandler, IP
     [SerializeField] private Image inkEcho;
     [SerializeField] private MainMenuController menu;
 
+    private System.Action cancel;
+    private System.Func<bool> isTransitioning;
+    private bool IsTransitioning => isTransitioning?.Invoke() ?? (menu != null && menu.IsTransitioning);
     private Sprite normal;
     private bool hover, keyboardFocus, held;
     private bool wasHighlighted;
@@ -30,7 +33,7 @@ public sealed class MenuButtonFeedback : MonoBehaviour, IPointerEnterHandler, IP
 
     public void OnPointerEnter(PointerEventData e)
     {
-        if (menu.IsTransitioning) return;
+        if (IsTransitioning) return;
         hover = true;
         keyboardFocus = false;
         EventSystem.current.SetSelectedGameObject(gameObject, e);
@@ -68,7 +71,17 @@ public sealed class MenuButtonFeedback : MonoBehaviour, IPointerEnterHandler, IP
         keyboardFocus = true;
         Apply();
     }
-    public void OnCancel(BaseEventData e) => menu.CloseSubmenu();
+    public void OnCancel(BaseEventData e)
+    {
+        if (cancel != null) cancel();
+        else menu?.CloseSubmenu();
+    }
+
+    internal void Bind(System.Action onCancel, System.Func<bool> transitioning)
+    {
+        cancel = onCancel;
+        isTransitioning = transitioning;
+    }
 
     public void Stamp() => hit = 1f;
 
@@ -101,7 +114,7 @@ public sealed class MenuButtonFeedback : MonoBehaviour, IPointerEnterHandler, IP
         {
             wasHighlighted = showHighlight;
             AudioManager.Cancel(showHighlight ? AudioManager.Cue.HoverOut : AudioManager.Cue.HoverIn, this);
-            if (isActiveAndEnabled && !menu.IsTransitioning)
+            if (isActiveAndEnabled && !IsTransitioning)
                 AudioManager.Play(showHighlight ? AudioManager.Cue.HoverIn : AudioManager.Cue.HoverOut, this);
         }
         artwork.sprite = showHighlight ? highlighted : normal;

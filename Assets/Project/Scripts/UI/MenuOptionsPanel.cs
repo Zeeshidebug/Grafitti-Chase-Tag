@@ -10,11 +10,18 @@ public sealed class MenuOptionsPanel : MonoBehaviour
     [SerializeField] private TMP_Text masterValue, bgmValue, sfxValue;
     [SerializeField] private Selectable volumeFocus;
 
-    private MainMenuController menu;
+    private System.Action requestClose;
+    private System.Func<bool> isTransitioning;
     private bool hasScrollLayout;
     private float viewportHeight, contentHeight, scrollPosition;
 
-    internal void Bind(MainMenuController controller) => menu = controller;
+    internal void Bind(MainMenuController controller) => Bind(controller.CloseOptions, () => controller.IsTransitioning);
+
+    internal void Bind(System.Action close, System.Func<bool> transitioning)
+    {
+        requestClose = close;
+        isTransitioning = transitioning;
+    }
 
     private void Awake()
     {
@@ -61,6 +68,15 @@ public sealed class MenuOptionsPanel : MonoBehaviour
 
     internal Selectable Open(bool controls, Selectable back)
     {
+        if (sfxSlider != null && back != null)
+        {
+            var sliderNavigation = sfxSlider.navigation;
+            sliderNavigation.selectOnDown = back;
+            sfxSlider.navigation = sliderNavigation;
+            var backNavigation = back.navigation;
+            backNavigation.selectOnUp = sfxSlider;
+            back.navigation = backNavigation;
+        }
         if (scroll != null)
         {
             Canvas.ForceUpdateCanvases();
@@ -74,11 +90,11 @@ public sealed class MenuOptionsPanel : MonoBehaviour
         return controls ? back : volumeFocus != null ? volumeFocus : masterSlider != null ? masterSlider : back;
     }
 
-    internal void RequestClose() => menu?.CloseOptions();
+    internal void RequestClose() => requestClose?.Invoke();
 
     internal void Focus(RectTransform target)
     {
-        if (menu != null && !menu.IsTransitioning)
+        if (isTransitioning != null && !isTransitioning())
             ScrollTo(target, alignTop: false);
     }
 
