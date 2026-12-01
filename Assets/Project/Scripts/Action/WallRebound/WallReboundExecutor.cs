@@ -52,14 +52,19 @@ public class WallReboundExecutor : MonoBehaviour
         if (IsExecuting)
             return;
 
+        // The forward probe can already see a wall while the capsule is
+        // still touching only the floor. Start the rebound on wall contact.
+        var wall = parkourDetector.CurrentWallReboundSurface;
+        if (wall == null || wall.ObstacleCollider != hit.collider)
+            return;
+
         Vector3 velocity =
             characterMovement.CurrentVelocity;
+        if (Vector3.Dot(new Vector3(velocity.x, 0f, velocity.z), hit.normal) >= 0f)
+            return;
 
         WallReboundCandidate candidate =
-            evaluator.Evaluate(
-                parkourDetector.CurrentWallReboundSurface,
-                velocity
-            );
+            evaluator.Evaluate(wall, velocity, hit.normal);
 
         if (candidate == null ||
             !candidate.IsValid)

@@ -1,0 +1,160 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4201819274821877158
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4201819274821877159}
+  - component: {fileID: 4201819274821877160}
+  m_Layer: 0
+  m_Name: AudioManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4201819274821877159
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4201819274821877158}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4201819274821877160
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4201819274821877158}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a0d104f23e1b4091bc8bc95f12ada025, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  masterVolume: 1
+  sfxVolume: 1
+  bgmVolume: 1
+  mainMenuBgm: {fileID: 8300000, guid: dea46e1faa184a149bf00496682902bf, type: 3}
+  endScreenBgm: {fileID: 8300000, guid: 8092a4fab302e7c42a57d150b58d4e25, type: 3}
+  gameplayBgm: {fileID: 8300000, guid: b2d11880dcd22b0429ab5a57792d21fd, type: 3}
+  gameplayEndingBgm: {fileID: 8300000, guid: 2715b82c67d85034aad41cbdb3ab6113, type: 3}
+  menuMusicGap: 1.5
+  taggedMusicFade: 0.35
+  SimpleWhoosh1:
+    clip: {fileID: 8300000, guid: 8ef848f33e57e794fa4fd1c0d64ecfb0, type: 3}
+    offset: 0
+  SimpleWhoosh2:
+    clip: {fileID: 8300000, guid: 565120ad6d687704ab0a1adf298647de, type: 3}
+    offset: 0
+  hoverIn:
+    clip: {fileID: 8300000, guid: 8a5fe13783570b64a88ba3c51137e8e8, type: 3}
+    offset: 0
+  hoverOut:
+    clip: {fileID: 8300000, guid: 488a66e919016c94c9fb2473c4562afb, type: 3}
+    offset: 0
+  buttonClick:
+    clip: {fileID: 8300000, guid: 0fcfd85bdd6e0fe4f9ea006711c23b5c, type: 3}
+    offset: 0
+  transitionIn:
+    clip: {fileID: 8300000, guid: ad62632c786aa854a943a7183fa26ed4, type: 3}
+    offset: 0
+  transitionOut:
+    clip: {fileID: 8300000, guid: 6a06aa368b1578b4c955107f6b9655b0, type: 3}
+    offset: 0
+  roleRoll:
+    clip: {fileID: 8300000, guid: 78feb8f43c39df44480d8a95c65d1e11, type: 3}
+    offset: 0
+  roleConfirm:
+    clip: {fileID: 8300000, guid: 6f3f0a99e17829948b0f60e74b61a90b, type: 3}
+    offset: 0
+  infoRoleBurst:
+    clip: {fileID: 8300000, guid: 79174edfe1ab48441bd8f8c958676b5a, type: 3}
+    offset: 0
+  infoBannerClash:
+    clip: {fileID: 8300000, guid: 3ea51c86450d5e6428e4df945928c707, type: 3}
+    offset: 0
+  roundStart:
+    clip: {fileID: 8300000, guid: 83b4fa4e821e81649addb513b3998bba, type: 3}
+    offset: 0
+  roundResultCue:
+    clip: {fileID: 8300000, guid: b7827051543dca946b1be9fb431264cc, type: 3}
+    offset: 0
+  roundResultBuildup:
+    clip: {fileID: 8300000, guid: 9bc49a10719ce3f4087aaf3614539f17, type: 3}
+    offset: 0
+  roundResultBurst:
+    clip: {fileID: 8300000, guid: a7e9ed362106a2b45a15fc3d6186ad14, type: 3}
+    offset: 0
+  roundResultCut:
+    clip: {fileID: 8300000, guid: 670e04b5ed0d38743afab4ec3df4d77b, type: 3}
+    offset: 0
+  timeTick:
+    clip: {fileID: 8300000, guid: 94e13a0cf47a1e6408343cc66332e0a1, type: 3}
+    offset: 0
+  timeOut:
+    clip: {fileID: 8300000, guid: 984b2e1507be2924ea360b9a8d52a831, type: 3}
+    offset: 0
+  lowStaminaCue:
+    clip: {fileID: 8300000, guid: 069a0483dc987d8419ebf513a62fc902, type: 3}
+    offset: 0
+  emptyStaminaCue:
+    clip: {fileID: 8300000, guid: 7c068f89bf1ca0c428060fd177c4207c, type: 3}
+    offset: 0
+  emptyStamina:
+    clip: {fileID: 8300000, guid: 10465cccef348df4590fd0f8df9539d2, type: 3}
+    offset: 0
+  endScreenBuildup:
+    clip: {fileID: 8300000, guid: 381e4a1302a34ab46bf36aac38ef0f36, type: 3}
+    offset: 0
+  endScreenBurst:
+    clip: {fileID: 8300000, guid: e7d9353c2902dc74cb386d69495e0892, type: 3}
+    offset: 0
+  footstep:
+    clip: {fileID: 8300000, guid: b15daf464a28e164b86ff4478872c053, type: 3}
+    offset: 0
+  jump:
+    clip: {fileID: 8300000, guid: b05c2e2508de4b14dab77e45995bfb7e, type: 3}
+    offset: 0
+  landing:
+    clip: {fileID: 8300000, guid: f5114db5d04e9ea468b2d8783195fde0, type: 3}
+    offset: 0
+  highLanding:
+    clip: {fileID: 8300000, guid: 603c13d7315658e40a0db1e7bb5d4d61, type: 3}
+    offset: 0
+  poleSpin:
+    clip: {fileID: 8300000, guid: cb679daee00ce494e91527266ce92c0a, type: 3}
+    offset: 0
+  slide:
+    clip: {fileID: 8300000, guid: 2611ed8a177b9b64d88b47406d4ed17f, type: 3}
+    offset: 0
+  sprayTag:
+    clip: {fileID: 8300000, guid: dd32521b50e0cf24b8b518e15a78b4a7, type: 3}
+    offset: 0
+  vaultClimb:
+    clip: {fileID: 8300000, guid: 10f5f8803f6fa0f4289753eba6f88455, type: 3}
+    offset: 0
+  tokenSpawn:
+    clip: {fileID: 8300000, guid: 459fcf325a90fb94fb0216c5ebbc19c6, type: 3}
+    offset: 0
+  buffTokenPickup:
+    clip: {fileID: 8300000, guid: 2c556a25a8f53174da0477df60fdc293, type: 3}
+    offset: 0
+  nerfTokenPickup:
+    clip: {fileID: 8300000, guid: 40e4ceb8be0dabe47aa0d5289790da2a, type: 3}
+    offset: 0
+  tokenDestroyed:
+    clip: {fileID: 8300000, guid: 93664cc8fc09a05448b44551945319f6, type: 3}
+    offset: 0

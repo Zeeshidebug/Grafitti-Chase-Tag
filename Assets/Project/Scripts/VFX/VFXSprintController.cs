@@ -3,7 +3,10 @@ using UnityEngine;
 public class PlayerSprintEffectsController : MonoBehaviour
 {
     [Header("Main References")]
-    [SerializeField] private PlayerMovementIntent playerMovement;
+    [UnityEngine.Serialization.FormerlySerializedAs("playerMovement")]
+    [SerializeField] private MonoBehaviour movementSource;
+    private ICharacterMovementIntent intent;
+    private CharacterMovement movement;
 
     [Header("Ground State Reference")]
     [SerializeField] private CharacterState characterState;
@@ -12,20 +15,47 @@ public class PlayerSprintEffectsController : MonoBehaviour
     [SerializeField] private ParticleSystem[] sprintParticles; 
     [SerializeField] private TrailRenderer[] sprintTrails; 
 
+    [Header("Emission Points")]
+    [Tooltip("One Transform per entry in Sprint Particles, in the same order.")]
+    [SerializeField] private Transform[] sprintParticlePoints;
+    [Tooltip("One Transform per entry in Sprint Trails, in the same order.")]
+    [SerializeField] private Transform[] sprintTrailPoints;
+
+    private void Awake()
+    {
+        intent = movementSource as ICharacterMovementIntent ?? GetComponentInParent<ICharacterMovementIntent>();
+        if (characterState == null) characterState = GetComponentInParent<CharacterState>();
+        movement = GetComponentInParent<CharacterMovement>();
+        var model = movement != null ? movement.CharacterAnimator : null;
+        BindPoints(sprintParticles, sprintParticlePoints, model);
+        BindPoints(sprintTrails, sprintTrailPoints, model);
+        ToggleParticles(false);
+        ToggleTrails(false);
+    }
+
+    private static void BindPoints(Component[] emitters, Transform[] points, Animator model)
+    {
+        if (emitters == null) return;
+        for (int i = 0; i < emitters.Length; i++)
+        {
+            Transform point = points != null && i < points.Length ? points[i] : null;
+            FollowTarget.Bind(emitters[i], point, model);
+        }
+    }
+
     private void Update()
     {
-        if (playerMovement == null || characterState == null) return;
+        if (intent == null || characterState == null) return;
 
         bool isGrounded = characterState.CurrentState == LocomotionState.Grounded;
 
         bool isSliding = characterState.CurrentState == LocomotionState.Sliding;
         
-        bool shouldSpawnDust = (playerMovement.Sprinting && isGrounded) || isSliding;
-
-        bool shouldActivateTrails = playerMovement.Sprinting || isSliding;
+        bool canMove = movement == null || movement.isActiveAndEnabled;
+        bool shouldSpawnDust = canMove && ((intent.Sprinting && isGrounded) || isSliding);
 
         ToggleParticles(shouldSpawnDust);
-        ToggleTrails(playerMovement.Sprinting);
+        ToggleTrails(canMove && intent.Sprinting);
 
     }
 

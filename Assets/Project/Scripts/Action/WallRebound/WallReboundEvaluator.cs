@@ -8,7 +8,8 @@ public class WallReboundEvaluator : MonoBehaviour
 
     public WallReboundCandidate Evaluate(
         ParkourObstacleData obstacle,
-        Vector3 velocity)
+        Vector3 velocity,
+        Vector3? contactNormal = null)
     {
         WallReboundCandidate candidate =
             new WallReboundCandidate();
@@ -42,11 +43,8 @@ public class WallReboundEvaluator : MonoBehaviour
             return candidate;
         }
 
-        float surfaceAngle =
-        Vector3.Angle(
-            obstacle.SurfaceNormal,
-            Vector3.up
-        );
+        Vector3 normal = contactNormal ?? obstacle.SurfaceNormal;
+        float surfaceAngle = Vector3.Angle(normal, Vector3.up);
 
         if (surfaceAngle < minimumWallAngle)
         {
@@ -63,15 +61,14 @@ public class WallReboundEvaluator : MonoBehaviour
         Vector3 reboundDirection =
             Vector3.Reflect(
                 incomingDirection,
-                obstacle.SurfaceNormal
+                normal
             );
 
         candidate.IsValid = true;
         candidate.Result =
             WallReboundValidationResult.Valid;
 
-        candidate.WallNormal =
-            obstacle.SurfaceNormal;
+        candidate.WallNormal = normal;
 
         candidate.ReboundDirection =
             reboundDirection.normalized;

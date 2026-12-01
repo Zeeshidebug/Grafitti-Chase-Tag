@@ -16,7 +16,6 @@ public class TicTacExecutor : MonoBehaviour
     public bool IsExecuting { get; private set; }
     public uint LaunchCount { get; private set; }
 
-    private bool hasLeftGround;
 
     public Vector3 CurrentTicTacDirection
     {
@@ -30,22 +29,7 @@ public class TicTacExecutor : MonoBehaviour
         private set;
     }
 
-    private void Update()
-    {
-        if (!IsExecuting || GameplayPauseController.IsPaused)
-            return;
 
-        if (characterState.CurrentState != LocomotionState.Grounded)
-        {
-            hasLeftGround = true;
-        }
-
-        if (hasLeftGround &&
-            characterState.CurrentState == LocomotionState.Grounded)
-        {
-            FinishTicTac();
-        }
-    }
 
     public bool TryExecute(
         TicTacCandidate candidate)
@@ -65,7 +49,7 @@ public class TicTacExecutor : MonoBehaviour
 
         if (!staminaSystem.TryConsume(staminaCost))
         {
-            staminaHUDController.NotifyInsufficientStamina();
+            if (staminaHUDController != null) staminaHUDController.NotifyInsufficientStamina();
             return false;
         }
 
@@ -82,13 +66,17 @@ public class TicTacExecutor : MonoBehaviour
 
         IsExecuting = true;
         LaunchCount++;
-        hasLeftGround = false;
+
 
         characterState.SetState(
             LocomotionState.TicTacing
         );
 
-        animator.SetTrigger("TicTac");
+        if (animator != null)
+        {
+            bool wallOnRight = Vector3.Dot(transform.right, candidate.WallNormal) < 0f;
+            animator.SetTrigger(wallOnRight ? "TicTacRight" : "TicTac");
+        }
 
         return true;
     }
@@ -96,9 +84,5 @@ public class TicTacExecutor : MonoBehaviour
     public void FinishTicTac()
     {
         IsExecuting = false;
-
-        characterState.SetState(
-            LocomotionState.Airborne
-        );
     }
 }

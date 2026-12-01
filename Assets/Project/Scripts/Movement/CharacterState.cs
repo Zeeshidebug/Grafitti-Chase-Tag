@@ -3,6 +3,7 @@ using UnityEngine;
 public class CharacterState : MonoBehaviour
 {
     public LocomotionState CurrentState { get; private set; }
+    public event System.Action<LocomotionState, LocomotionState> Changed;
 
     private void Awake()
     {
@@ -16,6 +17,8 @@ public class CharacterState : MonoBehaviour
             return;
         }
 
+        var previous = CurrentState;
         CurrentState = newState;
+        Changed?.Invoke(previous, newState);
     }
 }

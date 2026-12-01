@@ -46,6 +46,13 @@ public class TaggingController : MonoBehaviour
     public bool IsOnCooldown =>
         cooldownTimer > 0f;
 
+    public void ResetForRound()
+    {
+        cooldownTimer = 0f;
+        AudioManager.CancelWorld(this);
+        taggingVFXController?.ResetForRound();
+    }
+
     private void Update()
     {
         if (cooldownTimer > 0f)
@@ -135,6 +142,8 @@ public class TaggingController : MonoBehaviour
                 rangeMultiplier
             );
         }
+        else
+            AudioManager.PlayWorld(AudioManager.Cue.SprayTag, this);
 
         return true;
     }

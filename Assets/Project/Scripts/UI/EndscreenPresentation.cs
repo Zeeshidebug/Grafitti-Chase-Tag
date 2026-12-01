@@ -75,6 +75,7 @@ public sealed class EndscreenPresentation : MonoBehaviour
             enemyBanner.anchoredPosition=Vector2.Lerp(enemyHome,eCenter,ease);
         });
         Phase = "Buildup";
+        AudioManager.Play(AudioManager.Cue.EndScreenBuildup, this);
         yield return Motion(buildupDuration,t =>
         {
             float intensity=t*t;
@@ -85,6 +86,7 @@ public sealed class EndscreenPresentation : MonoBehaviour
             enemyScore.rectTransform.anchoredPosition=scoreE-jitter;
         });
         Phase = "Burst";
+        AudioManager.Play(AudioManager.Cue.EndScreenBurst, this);
         playerScore.text=finalPlayer.ToString(); enemyScore.text=finalAI.ToString();
         playerScore.rectTransform.anchoredPosition=scoreP; enemyScore.rectTransform.anchoredPosition=scoreE;
         title.text="Game Concluded!";
@@ -103,6 +105,8 @@ public sealed class EndscreenPresentation : MonoBehaviour
         playerBanner.localScale=enemyBanner.localScale=title.transform.localScale=winner.transform.localScale=Vector3.one;
         Phase="Winner"; yield return Motion(winnerHold,null);
         Phase="Reveal";
+        AudioManager.PlayEndscreenMusic(this);
+        AudioManager.Play(AudioManager.Cue.TransitionIn, this);
         showcase.Begin(PlayerWon || IsDraw, IsDraw);
         float direction=PlayerWon || IsDraw?1:-1;
         float width=panel.rect.width, height=panel.rect.height;
@@ -143,10 +147,15 @@ public sealed class EndscreenPresentation : MonoBehaviour
         if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(playAgain.gameObject);
     }
 
-    public IEnumerator CoverForExit()
+    public void PrepareForExit()
     {
         Phase="Leaving";
         controlsGroup.interactable=controlsGroup.blocksRaycasts=false;
+    }
+
+    public IEnumerator CoverForExit()
+    {
+        PrepareForExit();
         float from=curtain.Reveal;
         yield return Motion(.3f,t=>curtain.SetReveal(Mathf.Lerp(from,0,Mathf.SmoothStep(0,1,t)),PlayerWon || IsDraw));
         yield return null;

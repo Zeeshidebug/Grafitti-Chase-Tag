@@ -174,7 +174,21 @@ ModelImporter:
       mirror: 0
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
       curves: []
-      events: []
+      events:
+      - time: 0.235
+        functionName: PlayFootstep
+        data:
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 0
+        messageOptions: 1
+      - time: 0.736
+        functionName: PlayFootstep
+        data:
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 1
+        messageOptions: 1
       transformMask: []
       maskType: 3
       maskSource: {instanceID: 0}
@@ -203,7 +217,21 @@ ModelImporter:
       mirror: 0
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
       curves: []
-      events: []
+      events:
+      - time: 0.095
+        functionName: PlayFootstep
+        data:
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 0
+        messageOptions: 1
+      - time: 0.656
+        functionName: PlayFootstep
+        data:
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 1
+        messageOptions: 1
       transformMask: []
       maskType: 3
       maskSource: {instanceID: 0}
@@ -348,7 +376,21 @@ ModelImporter:
       mirror: 0
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
       curves: []
-      events: []
+      events:
+      - time: 0.2
+        functionName: TriggerLeftHandImpact
+        data: 
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 0
+        messageOptions: 1
+      - time: 0.2
+        functionName: TriggerRightHandImpact
+        data: 
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 0
+        messageOptions: 1
       transformMask: []
       maskType: 3
       maskSource: {instanceID: 0}
@@ -551,7 +593,35 @@ ModelImporter:
       mirror: 0
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
       curves: []
-      events: []
+      events:
+      - time: 0.03448276
+        functionName: TriggerLeftHandImpact
+        data: 
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 0
+        messageOptions: 1
+      - time: 0.03448276
+        functionName: TriggerRightHandImpact
+        data: 
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 0
+        messageOptions: 1
+      - time: 0.03448276
+        functionName: TriggerLeftFootImpact
+        data: 
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 0
+        messageOptions: 1
+      - time: 0.03448276
+        functionName: TriggerRightFootImpact
+        data: 
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 0
+        messageOptions: 1
       transformMask: []
       maskType: 3
       maskSource: {instanceID: 0}
@@ -725,7 +795,21 @@ ModelImporter:
       mirror: 0
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
       curves: []
-      events: []
+      events:
+      - time: 0.1
+        functionName: TriggerRightFootImpact
+        data: 
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 0
+        messageOptions: 1
+      - time: 0.1
+        functionName: TriggerRightHandImpact
+        data: 
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 0
+        messageOptions: 1
       transformMask: []
       maskType: 3
       maskSource: {instanceID: 0}
@@ -754,7 +838,21 @@ ModelImporter:
       mirror: 0
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
       curves: []
-      events: []
+      events:
+      - time: 0.1
+        functionName: TriggerLeftFootImpact
+        data: 
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 0
+        messageOptions: 1
+      - time: 0.1
+        functionName: TriggerLeftHandImpact
+        data: 
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 0
+        messageOptions: 1
       transformMask: []
       maskType: 3
       maskSource: {instanceID: 0}
@@ -783,7 +881,14 @@ ModelImporter:
       mirror: 0
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
       curves: []
-      events: []
+      events:
+      - time: 0.89
+        functionName: PlayFootstep
+        data:
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 1
+        messageOptions: 1
       transformMask: []
       maskType: 3
       maskSource: {instanceID: 0}
@@ -812,7 +917,14 @@ ModelImporter:
       mirror: 0
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
       curves: []
-      events: []
+      events:
+      - time: 0.89
+        functionName: PlayFootstep
+        data:
+        objectReferenceParameter: {instanceID: 0}
+        floatParameter: 0
+        intParameter: 0
+        messageOptions: 1
       transformMask: []
       maskType: 3
       maskSource: {instanceID: 0}
@@ -842,8 +954,88 @@ ModelImporter:
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
       curves: []
       events: []
-      transformMask: []
-      maskType: 3
+      transformMask:
+      - path: 
+        weight: 1
+      - path: Armature
+        weight: 1
+      - path: Armature/Bone
+        weight: 1
+      - path: Armature/Bone/spine
+        weight: 1
+      - path: Armature/Bone/spine/Bone_Pilok
+        weight: 1
+      - path: Armature/Bone/spine/chest
+        weight: 0
+      - path: Armature/Bone/spine/chest/neck
+        weight: 0
+      - path: Armature/Bone/spine/chest/neck/BoneHeadset
+        weight: 0
+      - path: Armature/Bone/spine/chest/neck/BoneHeadset/Cylinder.003
+        weight: 0
+      - path: Armature/Bone/spine/chest/neck/head
+        weight: 0
+      - path: Armature/Bone/spine/chest/neck/head/BoneKacamata
+        weight: 0
+      - path: Armature/Bone/spine/chest/neck/head/BoneKacamata/Kacamata
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.L
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.L/upperArm.L
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.L/upperArm.L/lowerArm.L
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.L/upperArm.L/lowerArm.L/hand.L
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.L/upperArm.L/lowerArm.L/hand.L/Finger.L
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.L/upperArm.L/lowerArm.L/hand.L/Finger.L/Finger2.L
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.L/upperArm.L/lowerArm.L/hand.L/thumb1.L
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.L/upperArm.L/lowerArm.L/hand.L/thumb1.L/thumb2.L
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.R
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.R/upperArm.R
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.R/upperArm.R/lowerArm.R
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.R/upperArm.R/lowerArm.R/hand.R
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.R/upperArm.R/lowerArm.R/hand.R/Finger.R
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.R/upperArm.R/lowerArm.R/hand.R/Finger.R/Finger2.R
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.R/upperArm.R/lowerArm.R/hand.R/thumb1.R
+        weight: 0
+      - path: Armature/Bone/spine/chest/shoulder.R/upperArm.R/lowerArm.R/hand.R/thumb1.R/thumb2.R
+        weight: 0
+      - path: Armature/Bone/upperLeg.L
+        weight: 0
+      - path: Armature/Bone/upperLeg.L/lowerLeg.L
+        weight: 0
+      - path: Armature/Bone/upperLeg.L/lowerLeg.L/foot.L
+        weight: 0
+      - path: Armature/Bone/upperLeg.L/lowerLeg.L/foot.L/toes.L
+        weight: 0
+      - path: Armature/Bone/upperLeg.R
+        weight: 0
+      - path: Armature/Bone/upperLeg.R/lowerLeg.R
+        weight: 0
+      - path: Armature/Bone/upperLeg.R/lowerLeg.R/foot.R
+        weight: 0
+      - path: Armature/Bone/upperLeg.R/lowerLeg.R/foot.R/toes.R
+        weight: 0
+      - path: Cube
+        weight: 0
+      - path: Cylinder
+        weight: 0
+      - path: Cylinder.002
+        weight: 0
+      - path: Cylinder.004
+        weight: 0
+      maskType: 0
       maskSource: {instanceID: 0}
       additiveReferencePoseFrame: 0
     - serializedVersion: 16

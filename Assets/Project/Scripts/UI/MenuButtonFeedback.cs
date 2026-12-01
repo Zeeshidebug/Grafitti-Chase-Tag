@@ -12,8 +12,12 @@ public sealed class MenuButtonFeedback : MonoBehaviour, IPointerEnterHandler, IP
     [SerializeField] private Image inkEcho;
     [SerializeField] private MainMenuController menu;
 
+    private System.Action cancel;
+    private System.Func<bool> isTransitioning;
+    private bool IsTransitioning => isTransitioning?.Invoke() ?? (menu != null && menu.IsTransitioning);
     private Sprite normal;
     private bool hover, keyboardFocus, held;
+    private bool wasHighlighted;
     private float focus, press, hit;
 
     private void Awake() => normal = artwork.sprite;
@@ -21,13 +25,15 @@ public sealed class MenuButtonFeedback : MonoBehaviour, IPointerEnterHandler, IP
     private void OnDisable()
     {
         hover = keyboardFocus = held = false;
+        wasHighlighted = false;
+        CancelHoverAudio();
         focus = press = hit = 0f;
         Apply();
     }
 
     public void OnPointerEnter(PointerEventData e)
     {
-        if (menu.IsTransitioning) return;
+        if (IsTransitioning) return;
         hover = true;
         keyboardFocus = false;
         EventSystem.current.SetSelectedGameObject(gameObject, e);
@@ -65,9 +71,25 @@ public sealed class MenuButtonFeedback : MonoBehaviour, IPointerEnterHandler, IP
         keyboardFocus = true;
         Apply();
     }
-    public void OnCancel(BaseEventData e) => menu.CloseCredits();
+    public void OnCancel(BaseEventData e)
+    {
+        if (cancel != null) cancel();
+        else menu?.CloseSubmenu();
+    }
+
+    internal void Bind(System.Action onCancel, System.Func<bool> transitioning)
+    {
+        cancel = onCancel;
+        isTransitioning = transitioning;
+    }
 
     public void Stamp() => hit = 1f;
+
+    public void CancelHoverAudio()
+    {
+        AudioManager.Cancel(AudioManager.Cue.HoverIn, this);
+        AudioManager.Cancel(AudioManager.Cue.HoverOut, this);
+    }
 
     private void Update()
     {
@@ -88,6 +110,13 @@ public sealed class MenuButtonFeedback : MonoBehaviour, IPointerEnterHandler, IP
         float f = Mathf.SmoothStep(0f, 1f, focus);
         var art = artwork.rectTransform;
         bool showHighlight = hover || keyboardFocus;
+        if (showHighlight != wasHighlighted)
+        {
+            wasHighlighted = showHighlight;
+            AudioManager.Cancel(showHighlight ? AudioManager.Cue.HoverOut : AudioManager.Cue.HoverIn, this);
+            if (isActiveAndEnabled && !IsTransitioning)
+                AudioManager.Play(showHighlight ? AudioManager.Cue.HoverIn : AudioManager.Cue.HoverOut, this);
+        }
         artwork.sprite = showHighlight ? highlighted : normal;
         inkEcho.sprite = showHighlight ? normal : highlighted;
         art.anchoredPosition = new Vector2(16f * f + 4f * hit * Mathf.Sin(hit * 13f), 2f * f);

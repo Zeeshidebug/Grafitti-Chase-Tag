@@ -7,60 +7,40 @@ public class JumpVFXController : MonoBehaviour
     [SerializeField] private GameObject jumpLandVFX;
 
     [Header("VFX Position Settings")]
+    [SerializeField] private Transform jumpStartPoint;
+    [SerializeField] private Transform jumpLandPoint;
+    [Tooltip("Vertical offset from character origin when no emission point is assigned.")]
     [SerializeField] private float groundOffset = -0.9f;
     [SerializeField] private float destroyDelay = 2.0f;
 
-    private PlayerInputHandler inputHandler;
-    private CharacterState characterState;
-    private CharacterController characterController;
+    private CharacterMovement movement;
 
-    private LocomotionState previousState;
-    private bool wasGroundedLastFrame;
+    private void Awake() => movement = GetComponent<CharacterMovement>();
 
-    private void Awake()
+    private void OnEnable()
     {
-        inputHandler = GetComponent<PlayerInputHandler>();
-        characterState = GetComponent<CharacterState>();
-        characterController = GetComponent<CharacterController>();
+        if (movement == null) return;
+        movement.Jumped += OnJump;
+        movement.Landed += OnLand;
     }
 
-    private void Start()
+    private void OnDisable()
     {
-        if (characterState != null) previousState = characterState.CurrentState;
-        if (characterController != null) wasGroundedLastFrame = characterController.isGrounded;
+        if (movement == null) return;
+        movement.Jumped -= OnJump;
+        movement.Landed -= OnLand;
     }
 
-    private void Update()
-    {
-        if (inputHandler == null || characterState == null || characterController == null) return;
+    private void OnJump() => SpawnVFX(jumpStartVFX, jumpStartPoint);
+    private void OnLand() => SpawnVFX(jumpLandVFX, jumpLandPoint);
 
-        HandleJumpStartDetecion();
-        HandleJumpLandDetection();
 
-        previousState = characterState.CurrentState;
-        wasGroundedLastFrame = characterController.isGrounded;
-    }
-    private void HandleJumpStartDetecion()
-    {
-        if (inputHandler.JumpPressed && wasGroundedLastFrame && characterState.CurrentState == LocomotionState.Grounded)
-        {
-            SpawnVFX(jumpStartVFX);
-        }
-    }
-    private void HandleJumpLandDetection()
-    {
-        LocomotionState currentState = characterState.CurrentState;
-        if (previousState == LocomotionState.Airborne && currentState == LocomotionState.Grounded)
-        {
-            SpawnVFX(jumpLandVFX);
-        }
-    }
-    private void SpawnVFX(GameObject vfxPrefab)
+    private void SpawnVFX(GameObject vfxPrefab, Transform point)
     {
         if (vfxPrefab == null) return;
-        Vector3 spawnPosition = new Vector3(transform.position.x, transform.position.y + groundOffset, transform.position.z);
+        Vector3 spawnPosition = point != null ? point.position : transform.position + Vector3.up * groundOffset;
         
-        GameObject spawnedInstance = Instantiate(vfxPrefab, spawnPosition, Quaternion.identity);
+        GameObject spawnedInstance = Instantiate(vfxPrefab, spawnPosition, point != null ? point.rotation : Quaternion.identity);
 
         Destroy(spawnedInstance, destroyDelay);
     }

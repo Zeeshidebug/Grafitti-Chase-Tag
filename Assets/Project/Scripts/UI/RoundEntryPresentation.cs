@@ -36,6 +36,7 @@ public sealed class RoundEntryPresentation : MonoBehaviour
         yield return Fade(0f, 1f, headingFade);
         yield return Wait(headingHold);
         Phase = "Rolling";
+        AudioManager.PlayGameplay(AudioManager.Cue.RoleRoll, this);
         CharacterRole actual = playerRole.CurrentRole;
         const int steps = 8;
         const float travel = 145f;
@@ -62,6 +63,8 @@ public sealed class RoundEntryPresentation : MonoBehaviour
             incomingRole.text = "";
         }
         Phase = "Confirmed";
+        AudioManager.Cancel(AudioManager.Cue.RoleRoll, this, stopPlaying: true);
+        AudioManager.PlayGameplay(AudioManager.Cue.RoleConfirm, this);
         instruction.text = actual == CharacterRole.Chaser ? "TAG THE ENEMY" : "STAY UNTAGGED";
         float settle = 0f;
         while (settle < 0.18f || GameplayPauseController.IsPaused)

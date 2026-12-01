@@ -38,7 +38,10 @@ public sealed class GameplayHUDPresentation : MonoBehaviour
         }
         if (state == RoundState.Finished && previousState == RoundState.Playing &&
             roundController.RoundWinner == RoundWinner.Evader)
+        {
             timeoutElapsed = 0f;
+            AudioManager.PlayGameplay(AudioManager.Cue.TimeOut, this);
+        }
         previousState = state;
         if (timeoutElapsed < 0.5f)
         {
@@ -65,6 +68,7 @@ public sealed class GameplayHUDPresentation : MonoBehaviour
         trackingGroup.alpha = 0f;
         float elapsed = 0f;
         bool burst = false;
+        AudioManager.PlayGameplay(AudioManager.Cue.SimpleWhoosh1, this);
         while (elapsed < entranceDuration || GameplayPauseController.IsPaused)
         {
             elapsed += GameplayPauseController.UnpausedUnscaledDeltaTime;
@@ -77,6 +81,7 @@ public sealed class GameplayHUDPresentation : MonoBehaviour
             trackingGroup.alpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.2f) / 0.8f));
             if (!burst && t > 0.7f)
             {
+                AudioManager.PlayGameplay(AudioManager.Cue.InfoRoleBurst, this);
                 UIParticleCanvasRenderer.PlayBurst(leftBurst);
                 UIParticleCanvasRenderer.PlayBurst(rightBurst);
                 burst = true;
@@ -103,6 +108,7 @@ public sealed class GameplayHUDPresentation : MonoBehaviour
         motion = null;
         Vector2 leftStart = leftBar.anchoredPosition, rightStart = rightBar.anchoredPosition;
         float elapsed = 0f;
+        AudioManager.PlayGameplay(AudioManager.Cue.SimpleWhoosh1, this);
         while (elapsed < exitDuration || GameplayPauseController.IsPaused)
         {
             elapsed += GameplayPauseController.UnpausedUnscaledDeltaTime;

@@ -90,6 +90,7 @@ public class RoundTransitionController : MonoBehaviour
         yield return AnimateTextOut(roundText);
         EntryPhase = "Start";
         startText.text = "START!";
+        AudioManager.PlayGameplay(AudioManager.Cue.RoundStart, this);
         yield return AnimateTextIn(startText, startTextOriginalScale, startTextOriginalColor, startTextDuration);
         yield return WaitUnscaled(0.24f);
         yield return AnimateTextOut(startText);
@@ -209,6 +210,7 @@ public class RoundTransitionController : MonoBehaviour
 
         // 8. Tampilkan START!
         startText.text = "START!";
+        AudioManager.PlayGameplay(AudioManager.Cue.RoundStart, this);
 
         yield return AnimateTextIn(
             startText,
