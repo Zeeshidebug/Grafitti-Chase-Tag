@@ -5,6 +5,13 @@ using UnityEngine.AI;
 [RequireComponent(typeof(NavMeshAgent))]
 public class AINavMeshDriver : MonoBehaviour
 {
+    private const float SurfaceExitStallSeconds = 0.6f;
+    private const float SurfaceExitProgressDistance = 0.12f;
+    private const float SurfaceExitRetrySeconds = 1f;
+    private const float SurfaceExitMaxDrop = 5f;
+    private static readonly float[] SurfaceExitSearchAngles =
+        { 45f, -45f, 90f, -90f, 135f, -135f, 180f, 0f };
+
     [Header("References")]
     [SerializeField] private AIMovementIntent movementIntent;
     [SerializeField] private ParkourDetector parkourDetector;
@@ -49,6 +56,11 @@ public class AINavMeshDriver : MonoBehaviour
     private bool navigationOriginFound;
     private NavMeshPath surfaceConnectionPath;
     private float nextSurfaceConnectionCheckTime;
+    private Vector3 surfaceExitInitialDirection;
+    private Vector3 surfaceExitProgressOrigin;
+    private Vector3? surfaceExitLanding;
+    private float surfaceExitElapsed;
+    private int nextSurfaceExitDirection;
     public bool SprintRequested => sprintRequested;
     public bool IsWaitingForTraversal { get; private set; }
     public bool IsParkourTraversalActive => isParkourTraversalActive;
@@ -361,8 +373,7 @@ public class AINavMeshDriver : MonoBehaviour
     {
         if (IsExitingParkourSurface)
         {
-            DebugNavigationStatus = "Exiting disconnected parkour surface";
-            ContinueParkourTravel();
+            FollowParkourSurfaceExit();
             return;
         }
 
@@ -430,12 +441,104 @@ public class AINavMeshDriver : MonoBehaviour
 
     private void ContinueParkourTravel()
     {
+        // A recovery heading is only validated as far as its landing.
+        if (IsExitingParkourSurface && surfaceExitLanding.HasValue &&
+            Vector3.Dot(surfaceExitLanding.Value - transform.position, parkourTravelDirection) <= 0.05f)
+        {
+            StopNavigationIntent();
+            return;
+        }
+
         if (parkourTravelDirection.sqrMagnitude > 0.001f)
         {
             movementIntent.SetMovementIntent(
-                parkourTravelDirection, parkourTravelDirection, sprintRequested);
+                parkourTravelDirection, parkourTravelDirection, sprintRequested && !surfaceExitLanding.HasValue);
             if (parkourDetector != null)
                 parkourDetector.SetObstacleDetectionDirection(parkourTravelDirection);
+        }
+    }
+
+    private void FollowParkourSurfaceExit()
+    {
+        bool hasDirection = parkourTravelDirection.sqrMagnitude > 0.001f;
+        if (hasDirection &&
+            Vector3.Dot(transform.position - surfaceExitProgressOrigin, parkourTravelDirection) >= SurfaceExitProgressDistance)
+        {
+            surfaceExitProgressOrigin = transform.position;
+            surfaceExitElapsed = 0f;
+        }
+
+        surfaceExitElapsed += Time.deltaTime;
+        if (surfaceExitElapsed >= (hasDirection ? SurfaceExitStallSeconds : SurfaceExitRetrySeconds))
+        {
+            surfaceExitElapsed = 0f;
+            surfaceExitProgressOrigin = transform.position;
+            if (!hasDirection)
+                nextSurfaceExitDirection = 0;
+
+            parkourTravelDirection = Vector3.zero;
+            surfaceExitLanding = null;
+            FindAlternativeSurfaceExit();
+        }
+
+        if (parkourTravelDirection.sqrMagnitude <= 0.001f)
+        {
+            DebugNavigationStatus = "Parkour exit blocked; waiting for a safe landing route";
+            StopNavigationIntent();
+            return;
+        }
+
+        DebugNavigationStatus = surfaceExitLanding.HasValue
+            ? "Taking alternate parkour surface exit" : "Exiting disconnected parkour surface";
+        ContinueParkourTravel();
+    }
+
+    private void FindAlternativeSurfaceExit()
+    {
+        Vector3 feet = transform.position + CharacterControllerGeometry.GetWorldBottomOffset(characterController);
+        CharacterControllerGeometry.GetCapsulePoints(characterController,
+            transform.TransformPoint(characterController.center), out Vector3 capsuleTop, out Vector3 capsuleBottom,
+            out float radius);
+        float probeRadius = Mathf.Max(0.05f, radius - characterController.skinWidth);
+        int collisionMask = Physics.DefaultRaycastLayers & ~(1 << gameObject.layer);
+        float step = Mathf.Max(0.5f, radius * 0.75f);
+        float probeLift = Mathf.Max(0.05f, characterController.skinWidth);
+        float minimumGroundNormal = Mathf.Cos(characterController.slopeLimit * Mathf.Deg2Rad);
+
+        while (nextSurfaceExitDirection < SurfaceExitSearchAngles.Length)
+        {
+            float angle = SurfaceExitSearchAngles[nextSurfaceExitDirection++];
+            Vector3 direction = Quaternion.AngleAxis(angle, Vector3.up) * surfaceExitInitialDirection;
+            float clearDistance = step * 10f;
+            if (Physics.CapsuleCast(capsuleTop, capsuleBottom, probeRadius, direction, out RaycastHit blocker,
+                    clearDistance, collisionMask, QueryTriggerInteraction.Ignore))
+                clearDistance = blocker.distance - probeLift;
+
+            for (float distance = step; distance <= clearDistance; distance += step)
+            {
+                Vector3 offset = direction * distance;
+                if (!Physics.Raycast(feet + offset + Vector3.up * probeLift, Vector3.down, out RaycastHit support,
+                        SurfaceExitMaxDrop + probeLift, collisionMask, QueryTriggerInteraction.Ignore))
+                    break;
+
+                if ((agentProxyObstacleLayer.value & (1 << support.collider.gameObject.layer)) != 0)
+                    continue;
+
+                float drop = Mathf.Max(0f, feet.y - support.point.y);
+                // The capsule may brush the platform while stepping off. Check the
+                // fall corridor once the projected landing clears the top edge.
+                if (drop > probeLift && Physics.CapsuleCast(capsuleTop + offset, capsuleBottom + offset,
+                        probeRadius, Vector3.down, out _, drop - probeLift, collisionMask, QueryTriggerInteraction.Ignore))
+                    continue;
+
+                if (support.normal.y < minimumGroundNormal ||
+                    !TrySampleLandingPosition(support.point, agentProxySampleRadius, out _))
+                    break;
+
+                parkourTravelDirection = direction;
+                surfaceExitLanding = support.point;
+                return;
+            }
         }
     }
 
@@ -802,11 +905,8 @@ public class AINavMeshDriver : MonoBehaviour
 
     private bool TryReattachProxyAtLanding(Vector3 feetPosition, float sampleRadius)
     {
-        // A nearby sample on another floor or beyond a wall is not a landing.
-        float landingRadius = Mathf.Min(sampleRadius, Mathf.Max(0.1f, agent.radius));
         float heightTolerance = agentProxyGroundCheckDistance + characterController.skinWidth * 2f;
-        if (!TrySampleSafeProxyPosition(feetPosition, landingRadius, out NavMeshHit hit) ||
-            Mathf.Abs(hit.position.y - feetPosition.y) > heightTolerance)
+        if (!TrySampleLandingPosition(feetPosition, sampleRadius, out NavMeshHit hit))
             return false;
 
         bool wasDetached = IsProxyDetached;
@@ -839,6 +939,14 @@ public class AINavMeshDriver : MonoBehaviour
 
         agent.isStopped = false;
         return true;
+    }
+
+    private bool TrySampleLandingPosition(Vector3 feetPosition, float sampleRadius, out NavMeshHit hit)
+    {
+        float landingRadius = Mathf.Min(sampleRadius, Mathf.Max(0.1f, agent.radius));
+        float heightTolerance = agentProxyGroundCheckDistance + characterController.skinWidth * 2f;
+        return TrySampleSafeProxyPosition(feetPosition, landingRadius, out hit) &&
+            Mathf.Abs(hit.position.y - feetPosition.y) <= heightTolerance;
     }
 
     private bool IsProxyAtLanding(Vector3 landingPosition, float heightTolerance)
@@ -896,6 +1004,10 @@ public class AINavMeshDriver : MonoBehaviour
         characterPathValid = false;
         repathTimer = 0f;
         navigationOriginFrame = -1;
+        surfaceExitElapsed = 0f;
+        surfaceExitLanding = null;
+        surfaceExitProgressOrigin = transform.position;
+        nextSurfaceExitDirection = 0;
 
         if (exiting && parkourTravelDirection.sqrMagnitude <= 0.001f)
         {
@@ -906,6 +1018,7 @@ public class AINavMeshDriver : MonoBehaviour
 
         if (exiting)
         {
+            surfaceExitInitialDirection = parkourTravelDirection;
             EndParkourAlignment();
             ContinueParkourTravel();
         }
