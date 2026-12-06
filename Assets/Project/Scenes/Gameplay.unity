@@ -404,6 +404,8 @@ Transform:
   m_Children:
   - {fileID: 77327221}
   - {fileID: 219729219}
+  - {fileID: 1530359338}
+  - {fileID: 521720419}
   - {fileID: 1935487818}
   - {fileID: 765961232}
   - {fileID: 281747605}
@@ -6453,8 +6455,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshLink
   m_SerializedVersion: 1
   m_AgentTypeID: -1372625422
-  m_StartPoint: {x: -26.64, y: -0.7999997, z: 22.83}
-  m_EndPoint: {x: -20.52, y: -0.78015596, z: 30.74}
+  m_StartPoint: {x: -26.914196, y: -0.7999997, z: 22.60007}
+  m_EndPoint: {x: -21.340101, y: -0.78015596, z: 28.869373}
   m_StartTransform: {fileID: 0}
   m_EndTransform: {fileID: 0}
   m_Activated: 1
@@ -13305,6 +13307,7 @@ MonoBehaviour:
   head: {fileID: 1104166568}
   fallbackHeadHeight: 2.3
   marker: {fileID: 836551367}
+  staminaMeter: {fileID: 1598022031}
   border: {fileID: 836551365}
   portraitMask: {fileID: 99762585}
   portrait: {fileID: 1719171092}
@@ -13514,6 +13517,80 @@ ParticleSystem:
   m_CorrespondingSourceObject: {fileID: 1796259787936808182, guid: 29502866a27ab494180b8b7099a1c468, type: 3}
   m_PrefabInstance: {fileID: 971514702}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &521720418
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 521720419}
+  - component: {fileID: 521720421}
+  - component: {fileID: 521720420}
+  m_Layer: 0
+  m_Name: TrashCan _ Vault toward
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &521720419
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 521720418}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 41591206}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &521720420
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 521720418}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09a4c33b0cb24c59a26ce49ded47760e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ParkourNavigationLink
+  action: 0
+  obstacle: {fileID: 625826361}
+  landingTolerance: 2
+  maximumDropHeight: 5
+--- !u!114 &521720421
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 521720418}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6eeb5dc026fdf4b488bc7ae0138ab719, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshLink
+  m_SerializedVersion: 1
+  m_AgentTypeID: -1372625422
+  m_StartPoint: {x: 35.950516, y: 0.35945177, z: -5.1345696}
+  m_EndPoint: {x: 38.832767, y: 0.35244, z: 1.6393543}
+  m_StartTransform: {fileID: 0}
+  m_EndTransform: {fileID: 0}
+  m_Activated: 1
+  m_Width: 0
+  m_CostModifier: 1
+  m_IsOverridingCost: 0
+  m_Bidirectional: 0
+  m_AutoUpdatePosition: 0
+  m_Area: 2
 --- !u!1 &524920107
 GameObject:
   m_ObjectHideFlags: 0
@@ -13588,6 +13665,81 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.2, y: 68, z: 36.4}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &537847648
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 537847649}
+  - component: {fileID: 537847651}
+  - component: {fileID: 537847650}
+  m_Layer: 5
+  m_Name: Fill
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &537847649
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 537847648}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1598022031}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: -10.889552, y: -1.3373134}
+  m_SizeDelta: {x: 164.29851, y: 14.901493}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &537847650
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 537847648}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: e64724275ea98f242ab7212ce8a7c9f8, type: 3}
+  m_Type: 3
+  m_PreserveAspect: 1
+  m_FillCenter: 1
+  m_FillMethod: 0
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &537847651
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 537847648}
+  m_CullTransparentMesh: 1
 --- !u!1 &550469735
 GameObject:
   m_ObjectHideFlags: 0
@@ -14742,8 +14894,8 @@ MonoBehaviour:
   sprintSpeed: 11
   speedChangeRate: 8
   rotationSpeed: 3
-  sprintStaminaCostRate: 0.05
-  jumpStaminaCostRate: 0.25
+  sprintStaminaCostRate: 0.04
+  jumpStaminaCostRate: 0.2
   gravity: -9.81
   jumpHeight: 3.2
   minimumFallHeight: 1
@@ -14947,7 +15099,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ParkourDetector
   detectionDistance: 3
-  maxObstacleHeight: 8
+  maxObstacleHeight: 10
   parkourLayer:
     serializedVersion: 2
     m_Bits: 64
@@ -14970,7 +15122,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e224045e3ae1e6241994ba0f7809c986, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WallReboundEvaluator
-  minimumReboundSpeed: 4
+  minimumReboundSpeed: 10
   minimumWallAngle: 70
 --- !u!114 &640271695
 MonoBehaviour:
@@ -15025,7 +15177,7 @@ MonoBehaviour:
   staminaSystem: {fileID: 640271703}
   animator: {fileID: 990006175}
   staminaHUDController: {fileID: 0}
-  staminaCostMultiplier: 0.25
+  staminaCostMultiplier: 0.2
   verticalLaunchVelocity: 7
 --- !u!114 &640271698
 MonoBehaviour:
@@ -15045,7 +15197,7 @@ MonoBehaviour:
   slideHeightRatio: 0.5
   slideDuration: 0.6
   slideSpeedMultiplier: 1.8
-  staminaCostMultiplier: 0.3
+  staminaCostMultiplier: 0.15
   standingClearanceLayer:
     serializedVersion: 2
     m_Bits: 64
@@ -15119,7 +15271,7 @@ MonoBehaviour:
   animator: {fileID: 990006175}
   staminaHUDController: {fileID: 0}
   climbDuration: 0.4
-  staminaCostMultiplier: 0.3
+  staminaCostMultiplier: 0.2
   navMeshSampleRadius: 2
 --- !u!114 &640271703
 MonoBehaviour:
@@ -15134,7 +15286,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StaminaSystem
   maxStamina: 100
-  regenerationRate: 0.1
+  regenerationRate: 0.15
 --- !u!114 &640271704
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -15226,7 +15378,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VaultExecutor
   vaultDuration: 0.6
-  staminaCostRate: 0.3
+  staminaCostRate: 0.2
   animator: {fileID: 990006175}
   staminaHUDController: {fileID: 0}
   logVaultDiagnostics: 1
@@ -15317,10 +15469,10 @@ MonoBehaviour:
   animator: {fileID: 990006175}
   staminaHUDController: {fileID: 0}
   taggingVFXController: {fileID: 640271712}
-  staminaCostMultiplier: 0.5
+  staminaCostMultiplier: 0.3
   cooldownDuration: 5
-  sprayRange: 4.5
-  sprayAngle: 45
+  sprayRange: 5
+  sprayAngle: 75
   targetLayer:
     serializedVersion: 2
     m_Bits: 1024
@@ -17267,6 +17419,81 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   reveal: 0
+--- !u!1 &816888186
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 816888187}
+  - component: {fileID: 816888189}
+  - component: {fileID: 816888188}
+  m_Layer: 5
+  m_Name: Frame
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &816888187
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 816888186}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1598022031}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 192, y: 25.6}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &816888188
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 816888186}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: 4647b62c291e3b1429d9aa1d42d6957b, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 1
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &816888189
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 816888186}
+  m_CullTransparentMesh: 1
 --- !u!198 &817945247 stripped
 ParticleSystem:
   m_CorrespondingSourceObject: {fileID: 6941419237625277784, guid: 2eb0749f75aba6047ba0bf7f88fe895f, type: 3}
@@ -17458,6 +17685,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 99762582}
+  - {fileID: 1598022031}
   m_Father: {fileID: 449651354}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -18660,8 +18888,8 @@ MonoBehaviour:
   sprintSpeed: 11
   speedChangeRate: 8
   rotationSpeed: 3
-  sprintStaminaCostRate: 0.05
-  jumpStaminaCostRate: 0.25
+  sprintStaminaCostRate: 0.04
+  jumpStaminaCostRate: 0.2
   gravity: -9.81
   jumpHeight: 3.2
   minimumFallHeight: 1
@@ -18814,7 +19042,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VaultExecutor
   vaultDuration: 0.6
-  staminaCostRate: 0.3
+  staminaCostRate: 0.2
   animator: {fileID: 551695431}
   staminaHUDController: {fileID: 1814627819}
   logVaultDiagnostics: 1
@@ -18832,7 +19060,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StaminaSystem
   maxStamina: 100
-  regenerationRate: 0.1
+  regenerationRate: 0.15
 --- !u!114 &922158817
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -18866,7 +19094,7 @@ MonoBehaviour:
   slideHeightRatio: 0.5
   slideDuration: 0.5
   slideSpeedMultiplier: 1.8
-  staminaCostMultiplier: 0.3
+  staminaCostMultiplier: 0.15
   standingClearanceLayer:
     serializedVersion: 2
     m_Bits: 64
@@ -18906,7 +19134,7 @@ MonoBehaviour:
   animator: {fileID: 551695431}
   staminaHUDController: {fileID: 1814627819}
   climbDuration: 0.4
-  staminaCostMultiplier: 0.3
+  staminaCostMultiplier: 0.2
   navMeshSampleRadius: 2
 --- !u!114 &922158821
 MonoBehaviour:
@@ -18943,7 +19171,7 @@ MonoBehaviour:
   spinSpeed: 180
   horizontalLaunchSpeed: 10
   verticalLaunchSpeed: 2
-  staminaCostMultiplier: 0.5
+  staminaCostMultiplier: 0.3
   minimumStaminaAfterSpin: 20
   minimumRequiredStamina: 30
 --- !u!114 &922158823
@@ -19027,7 +19255,7 @@ MonoBehaviour:
   staminaSystem: {fileID: 922158816}
   animator: {fileID: 551695431}
   staminaHUDController: {fileID: 1814627819}
-  staminaCostMultiplier: 0.25
+  staminaCostMultiplier: 0.2
   verticalLaunchVelocity: 7
 --- !u!114 &922158828
 MonoBehaviour:
@@ -19103,10 +19331,10 @@ MonoBehaviour:
   animator: {fileID: 551695431}
   staminaHUDController: {fileID: 1814627819}
   taggingVFXController: {fileID: 922158840}
-  staminaCostMultiplier: 0.5
+  staminaCostMultiplier: 0.3
   cooldownDuration: 5
-  sprayRange: 4.5
-  sprayAngle: 45
+  sprayRange: 5
+  sprayAngle: 75
   targetLayer:
     serializedVersion: 2
     m_Bits: 1024
@@ -28192,6 +28420,80 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -4183619037320299789, guid: 412d09f94bdde1d44ad8231a320b7c4c, type: 3}
   m_PrefabInstance: {fileID: 1762205897}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1530359337
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1530359338}
+  - component: {fileID: 1530359340}
+  - component: {fileID: 1530359339}
+  m_Layer: 0
+  m_Name: 'VaultBlock - Vault toward '
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1530359338
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1530359337}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 41591206}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1530359339
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1530359337}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09a4c33b0cb24c59a26ce49ded47760e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ParkourNavigationLink
+  action: 0
+  obstacle: {fileID: 625826361}
+  landingTolerance: 2
+  maximumDropHeight: 5
+--- !u!114 &1530359340
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1530359337}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6eeb5dc026fdf4b488bc7ae0138ab719, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshLink
+  m_SerializedVersion: 1
+  m_AgentTypeID: -1372625422
+  m_StartPoint: {x: 41.079132, y: 0.35945177, z: 11.74351}
+  m_EndPoint: {x: 41.112297, y: 0.35244, z: 19.251179}
+  m_StartTransform: {fileID: 0}
+  m_EndTransform: {fileID: 0}
+  m_Activated: 1
+  m_Width: 0
+  m_CostModifier: 1
+  m_IsOverridingCost: 0
+  m_Bidirectional: 0
+  m_AutoUpdatePosition: 0
+  m_Area: 2
 --- !u!1001 &1533105821
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -28658,6 +28960,71 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.2, y: 68, z: 36.4}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &1598022030
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1598022031}
+  - component: {fileID: 1598022032}
+  m_Layer: 5
+  m_Name: AI Stamina Bar
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1598022031
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1598022030}
+  m_LocalRotation: {x: 0, y: 0, z: 0.06975647, w: 0.9975641}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 816888187}
+  - {fileID: 537847649}
+  m_Father: {fileID: 836551367}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 1}
+  m_AnchorMax: {x: 0.5, y: 1}
+  m_AnchoredPosition: {x: 0, y: 31}
+  m_SizeDelta: {x: 192, y: 25.6}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1598022032
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1598022030}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba0d1a8ebaf4bcd4c9337e48ef860efd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StaminaHUDController
+  staminaSystem: {fileID: 640271703}
+  staminaBar: {fileID: 537847650}
+  staminaBarTransform: {fileID: 1598022031}
+  warningText: {fileID: 0}
+  staminaBorder: {fileID: 816888188}
+  displayOnly: 1
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
+  warningColor: {r: 1, g: 0, b: 0, a: 1}
+  shakeDuration: 0.2
+  shakeMagnitude: 8
+  warningDuration: 1.2
+  flashDuration: 0.12
+  exhaustedBlinkInterval: 0.4
+  popupRiseDistance: 45
+  popupHorizontalOffset: 18
 --- !u!1001 &1614491520
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -35338,6 +35705,7 @@ MonoBehaviour:
   staminaBarTransform: {fileID: 388650015}
   warningText: {fileID: 868010932748903462}
   staminaBorder: {fileID: 85145293}
+  displayOnly: 0
   normalColor: {r: 1, g: 1, b: 1, a: 1}
   warningColor: {r: 1, g: 0.3, b: 0.3, a: 0.35}
   shakeDuration: 0.25

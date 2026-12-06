@@ -9,6 +9,7 @@ public sealed class EnemyMarkerController : MonoBehaviour
     [SerializeField] private Transform head;
     [SerializeField] private float fallbackHeadHeight = 2.3f;
     [SerializeField] private RectTransform marker;
+    [SerializeField] private RectTransform staminaMeter;
     [SerializeField] private EnemyMarkerGraphic border;
     [SerializeField] private EnemyMarkerGraphic portraitMask;
     [SerializeField] private Image portrait;
@@ -22,6 +23,7 @@ public sealed class EnemyMarkerController : MonoBehaviour
     private bool initialized, onScreen, preferAboveCards;
     private float opening;
     private readonly Vector3[] cardCorners = new Vector3[4];
+    private readonly Vector3[] meterCorners = new Vector3[4];
 
     public bool IsOnScreen => onScreen;
 
@@ -50,8 +52,9 @@ public sealed class EnemyMarkerController : MonoBehaviour
         RectTransformUtility.ScreenPointToLocalPointInRectangle(surface, screenMax, uiCamera, out Vector2 max);
         Vector2 center = (min + max) * 0.5f;
         Vector2 halfMarker = marker.rect.size * 0.5f + Vector2.one * 30f;
-        Vector2 lower = min + halfMarker + new Vector2(screenPadding.x, screenPadding.y);
-        Vector2 upper = max - halfMarker - new Vector2(screenPadding.z, screenPadding.w);
+        GetMarkerExtents(halfMarker, out Vector2 lowerExtent, out Vector2 upperExtent);
+        Vector2 lower = min + lowerExtent + new Vector2(screenPadding.x, screenPadding.y);
+        Vector2 upper = max - upperExtent - new Vector2(screenPadding.z, screenPadding.w);
         float margin = onScreen ? -12f : 12f;
         onScreen = projected.z > worldCamera.nearClipPlane &&
             target.x > min.x + margin && target.x < max.x - margin &&
@@ -74,7 +77,7 @@ public sealed class EnemyMarkerController : MonoBehaviour
             float vertical = Mathf.Abs(desiredDirection.y) < 0.0001f ? float.PositiveInfinity :
                 (desiredDirection.y > 0f ? upper.y - center.y : lower.y - center.y) / desiredDirection.y;
             target = center + desiredDirection * Mathf.Min(horizontal, vertical);
-            AvoidEffectCards(ref target, lower, upper, halfMarker);
+            AvoidEffectCards(ref target, lower, upper, lowerExtent);
         }
         float blend = initialized ? 1f - Mathf.Exp(-GameplayPauseController.UnpausedUnscaledDeltaTime / smoothing) : 1f;
         marker.anchoredPosition = Vector2.Lerp(marker.anchoredPosition, target, blend);
@@ -91,7 +94,22 @@ public sealed class EnemyMarkerController : MonoBehaviour
         initialized = true;
     }
 
-    private void AvoidEffectCards(ref Vector2 target, Vector2 lower, Vector2 upper, Vector2 halfMarker)
+    private void GetMarkerExtents(Vector2 halfMarker, out Vector2 lower, out Vector2 upper)
+    {
+        lower = upper = halfMarker;
+        if (staminaMeter == null)
+            return;
+
+        staminaMeter.GetWorldCorners(meterCorners);
+        foreach (Vector3 corner in meterCorners)
+        {
+            Vector2 position = marker.InverseTransformPoint(corner);
+            lower = Vector2.Max(lower, -position);
+            upper = Vector2.Max(upper, position);
+        }
+    }
+
+    private void AvoidEffectCards(ref Vector2 target, Vector2 lower, Vector2 upper, Vector2 lowerExtent)
     {
         if (activeEffectContainer == null || activeEffectContainer.childCount == 0) return;
         Vector2 occupied = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
@@ -101,7 +119,7 @@ public sealed class EnemyMarkerController : MonoBehaviour
             card.GetWorldCorners(cardCorners);
             occupied = Vector2.Max(occupied, surface.InverseTransformPoint(cardCorners[2]));
         }
-        Vector2 clearance = occupied + halfMarker + Vector2.one * 20f;
+        Vector2 clearance = occupied + lowerExtent + Vector2.one * 20f;
         if (target.x >= clearance.x || target.y >= clearance.y) return;
 
         // Stay on the safe screen perimeter: use the nearest free position above

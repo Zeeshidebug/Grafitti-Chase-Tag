@@ -12,6 +12,8 @@ public class StaminaHUDController : MonoBehaviour
     [SerializeField] private RectTransform staminaBarTransform;
     [SerializeField] private TMP_Text warningText;
     [SerializeField] private Image staminaBorder;
+    [Tooltip("Update the meter without the local player's stamina warnings.")]
+    [SerializeField] private bool displayOnly;
 
     [Header("Colors")]
     [SerializeField] private Color normalColor = Color.white;
@@ -35,36 +37,46 @@ public class StaminaHUDController : MonoBehaviour
     private RoundController roundController;
     private bool audioWasAllowed;
     private bool wasExhausted;
+    private bool HasWarningFeedback => !displayOnly && warningText != null && staminaBarTransform != null;
     private bool CanPlayWarning => roundController == null || roundController.CurrentState == RoundState.Playing;
 
     private void Awake()
     {
+        staminaBar.fillAmount = 1f;
+        staminaBar.color = normalColor;
+
+        if (!HasWarningFeedback)
+            return;
+
         TryGetComponent(out roundController);
         originalBarPosition = staminaBarTransform.anchoredPosition;
         warningTextTransform = warningText.rectTransform;
         originalWarningPosition = warningTextTransform.anchoredPosition;
-
-        staminaBar.fillAmount = 1f;
-        staminaBar.color = normalColor;
-
         warningText.gameObject.SetActive(false);
+    }
+
+    private void OnEnable()
+    {
+        if (displayOnly)
+            UpdateStaminaBar();
     }
 
     private void Update()
     {
+        UpdateStaminaBar();
+        if (!HasWarningFeedback)
+            return;
+
         bool canPlayWarning = CanPlayWarning;
         if (!canPlayWarning && audioWasAllowed) StopWarningAudio();
         audioWasAllowed = canPlayWarning;
-        UpdateStaminaBar();
         HandleExhaustedState();
     }
 
     private void UpdateStaminaBar()
     {
-        float staminaRatio =
-            staminaSystem.CurrentStamina / staminaSystem.MaxStamina;
-
-        staminaBar.fillAmount = Mathf.Clamp01(staminaRatio);
+        float capacity = staminaSystem.MaxStamina;
+        staminaBar.fillAmount = capacity > 0f ? Mathf.Clamp01(staminaSystem.CurrentStamina / capacity) : 0f;
     }
 
     private void HandleExhaustedState()
@@ -110,7 +122,7 @@ public class StaminaHUDController : MonoBehaviour
 
     public void NotifyInsufficientStamina()
     {
-        if (staminaSystem.IsExhausted)
+        if (!HasWarningFeedback || staminaSystem.IsExhausted)
             return;
 
         if (lowStaminaRoutine != null)
@@ -123,12 +135,15 @@ public class StaminaHUDController : MonoBehaviour
 
     public void ResetForRound()
     {
-        StopWarningAudio();
-        StopAllCoroutines();
-        lowStaminaRoutine = exhaustedRoutine = null;
-        wasExhausted = false;
-        StopLowStaminaFeedback();
-        warningText.gameObject.SetActive(false);
+        if (HasWarningFeedback)
+        {
+            StopWarningAudio();
+            StopAllCoroutines();
+            lowStaminaRoutine = exhaustedRoutine = null;
+            wasExhausted = false;
+            StopLowStaminaFeedback();
+            warningText.gameObject.SetActive(false);
+        }
         UpdateStaminaBar();
     }
 
@@ -254,6 +269,9 @@ public class StaminaHUDController : MonoBehaviour
 
     private void OnDisable()
     {
+        if (!HasWarningFeedback)
+            return;
+
         StopWarningAudio();
         if (lowStaminaRoutine != null)
             StopCoroutine(lowStaminaRoutine);
