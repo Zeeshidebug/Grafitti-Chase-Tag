@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.AI;
 
 [RequireComponent(typeof(NavMeshAgent))]
-public class AINavMeshDriver : MonoBehaviour
+public partial class AINavMeshDriver : MonoBehaviour
 {
     private const float SurfaceExitStallSeconds = 0.6f;
     private const float SurfaceExitProgressDistance = 0.12f;
@@ -32,9 +32,12 @@ public class AINavMeshDriver : MonoBehaviour
     private bool sprintRequested;
 
     private NavMeshAgent agent;
+    private RoleController roleController;
     private float repathTimer;
     private bool hasDestination;
     private Vector3 destination;
+    private Vector3? chaseTraversalTarget;
+    private bool isChaseApproach;
     private bool isParkourAlignmentActive;
     private Vector3 parkourAlignmentDirection;
     private Vector3 movementDirectionBeforeAlignment;
@@ -54,6 +57,7 @@ public class AINavMeshDriver : MonoBehaviour
     private Vector3 navigationOriginFeet;
     private Vector3 sampledNavigationOrigin;
     private bool navigationOriginFound;
+    private bool navigationOriginGrounded;
     private NavMeshPath surfaceConnectionPath;
     private float nextSurfaceConnectionCheckTime;
     private Vector3 surfaceExitInitialDirection;
@@ -61,17 +65,30 @@ public class AINavMeshDriver : MonoBehaviour
     private Vector3? surfaceExitLanding;
     private float surfaceExitElapsed;
     private int nextSurfaceExitDirection;
+    private Vector3? surfaceReentryPoint;
+    private float nextSurfaceReentrySearchTime;
+    private float surfaceReentryProgressDistance;
+    private float surfaceReentryElapsed;
+    private Collider attachedObstacleSupport;
+    private Vector3 proxyProgressOrigin;
+    private float proxyStallElapsed;
+    private float nextProxyRecoveryTime;
     public bool SprintRequested => sprintRequested;
+    public bool HasDestination => hasDestination;
+    public float PreciseStoppingDistance => preciseStoppingDistance;
     public bool IsWaitingForTraversal { get; private set; }
     public bool IsParkourTraversalActive => isParkourTraversalActive;
     public bool IsOnParkourSurface { get; private set; }
     public bool IsExitingParkourSurface { get; private set; }
+    public bool IsReenteringNavMesh => surfaceReentryPoint.HasValue;
     public bool IsProxyDetached => isParkourTraversalActive || IsOnParkourSurface ||
-        IsExitingParkourSurface || proxySyncFailed ||
+        IsExitingParkourSurface || IsReenteringNavMesh || proxySyncFailed ||
         (characterController != null && !characterController.isGrounded);
     public Vector3 NavigationOrigin => TryGetNavigationOrigin(out Vector3 origin)
         ? origin : transform.position;
     public string DebugNavigationStatus { get; private set; } = "Starting";
+    private bool HasNavigationDemand => hasDestination ||
+        (roleController != null && roleController.CurrentRole != CharacterRole.None);
 
     private void Awake()
     {
@@ -87,6 +104,7 @@ public class AINavMeshDriver : MonoBehaviour
             characterController = GetComponent<CharacterController>();
 
         agent = GetComponent<NavMeshAgent>();
+        roleController = GetComponent<RoleController>();
 
         // NavMesh computes paths; CharacterMovement moves the character.
         agent.updatePosition = false;
@@ -127,6 +145,10 @@ public class AINavMeshDriver : MonoBehaviour
             return;
 
         IsWaitingForTraversal = false;
+
+        RefreshParkourLinkArea();
+        if (UpdateParkourLink())
+            return;
 
         // Planning continues while an executor owns physical movement.
         UpdateNavigationPath();
@@ -169,7 +191,9 @@ public class AINavMeshDriver : MonoBehaviour
             DebugNavigationStatus = IsExitingParkourSurface
                 ? "Exiting disconnected parkour surface; waiting for landing"
                 : "Character planning; airborne movement preserved";
-            if (IsExitingParkourSurface)
+            if (IsReenteringNavMesh)
+                StopNavigationIntent();
+            else if (IsExitingParkourSurface)
                 ContinueParkourTravel();
 
             if (agent != null && agent.enabled && agent.isOnNavMesh)
@@ -182,6 +206,18 @@ public class AINavMeshDriver : MonoBehaviour
         }
 
         proxySyncFailed = !SyncAgentProxyPosition();
+
+        if (surfaceReentryPoint.HasValue)
+        {
+            proxyStallElapsed = 0f;
+            Vector3 toReentry = surfaceReentryPoint.Value - transform.position;
+            toReentry.y = 0f;
+            float movementScale = Mathf.Clamp01(toReentry.magnitude / 0.35f);
+            Vector3 facing = toReentry.normalized;
+            movementIntent.SetMovementIntent(facing * movementScale, facing);
+            DebugNavigationStatus = "Walking back onto same-surface NavMesh";
+            return;
+        }
 
         if (IsProxyDetached != pathUsesCharacterOrigin)
             UpdateNavigationPath();
@@ -205,8 +241,16 @@ public class AINavMeshDriver : MonoBehaviour
         {
             DebugNavigationStatus = "No destination";
             StopNavigationIntent();
+            if (attachedObstacleSupport != null && roleController != null && roleController.IsEvader)
+                RecoverStalledProxy();
+            else
+                proxyStallElapsed = 0f;
             return;
         }
+
+        proxyStallElapsed = 0f;
+        if (TryWaitAtChaseApproach())
+            return;
 
         if (agent.pathPending ||
             !agent.hasPath ||
@@ -223,7 +267,7 @@ public class AINavMeshDriver : MonoBehaviour
         {
             if (partialPath)
             {
-                WaitForTraversalAtPartialEnd();
+                WaitForTraversalAtPathEnd();
                 return;
             }
             DebugNavigationStatus = "Destination reached";
@@ -235,10 +279,13 @@ public class AINavMeshDriver : MonoBehaviour
         direction.y = 0f;
 
         if (direction.sqrMagnitude < 0.001f)
+            direction = GetDirectionPastReachedCorner();
+
+        if (direction.sqrMagnitude < 0.001f)
         {
             if (partialPath)
             {
-                WaitForTraversalAtPartialEnd();
+                WaitForTraversalAtPathEnd();
                 return;
             }
             DebugNavigationStatus = "Waiting for steering target";
@@ -261,11 +308,26 @@ public class AINavMeshDriver : MonoBehaviour
         }
     }
 
+    private Vector3 GetDirectionPastReachedCorner()
+    {
+        // The motor drives the capsule and the proxy is synced from its pose.
+        // Keep moving at a reached corner if the native proxy still reports it.
+        Vector3[] corners = agent.path.corners;
+        for (int index = 1; index < corners.Length; index++)
+        {
+            Vector3 direction = corners[index] - transform.position;
+            direction.y = 0f;
+            if (direction.sqrMagnitude > 0.15f * 0.15f)
+                return direction;
+        }
+        return Vector3.zero;
+    }
+
     private void UpdateNavigationPath()
     {
         // A complete path on an isolated obstacle top cannot take us off it.
         // Finish the physical traversal before selecting another local route.
-        if (IsExitingParkourSurface)
+        if (IsExitingParkourSurface || IsReenteringNavMesh)
             return;
 
         bool useCharacterOrigin = IsProxyDetached;
@@ -277,7 +339,8 @@ public class AINavMeshDriver : MonoBehaviour
             if (useCharacterOrigin && agent != null && agent.enabled && agent.isOnNavMesh)
             {
                 agent.isStopped = true;
-                agent.ResetPath();
+                if (!agent.isOnOffMeshLink)
+                    agent.ResetPath();
             }
         }
 
@@ -324,26 +387,37 @@ public class AINavMeshDriver : MonoBehaviour
 
         Vector3 feet = transform.position +
             CharacterControllerGeometry.GetWorldBottomOffset(characterController);
-        if (navigationOriginFrame != Time.frameCount || navigationOriginFeet != feet)
+        bool grounded = IsCharacterGrounded();
+        if (navigationOriginFrame != Time.frameCount || navigationOriginFeet != feet ||
+            navigationOriginGrounded != grounded)
         {
             navigationOriginFrame = Time.frameCount;
             navigationOriginFeet = feet;
+            navigationOriginGrounded = grounded;
             var filter = new NavMeshQueryFilter
             {
                 agentTypeID = agent.agentTypeID,
                 areaMask = agent.areaMask
             };
-            navigationOriginFound = NavMesh.SamplePosition(
-                feet, out NavMeshHit hit, agentProxySampleRadius, filter);
-
-            // Obstacles may have no NavMesh on top. Project the CHARACTER'S XZ
-            // onto the proxy's navigation level; do not reuse the proxy's XZ.
-            if (!navigationOriginFound && agent.isOnNavMesh)
+            NavMeshHit hit = default;
+            if (grounded)
             {
-                Vector3 projectedFeet = feet;
-                projectedFeet.y = agent.nextPosition.y;
+                // A grounded route must start on the surface the capsule can
+                // actually reach. Keep the NavMesh below for airborne planning.
+                navigationOriginFound = TryGetGroundSupport(feet, out RaycastHit support) &&
+                    TrySampleSupportedNavMesh(feet, support, agentProxySampleRadius, out hit);
+            }
+            else
+            {
                 navigationOriginFound = NavMesh.SamplePosition(
-                    projectedFeet, out hit, agentProxySampleRadius, filter);
+                    feet, out hit, agentProxySampleRadius, filter);
+                if (!navigationOriginFound && agent.isOnNavMesh)
+                {
+                    Vector3 projectedFeet = feet;
+                    projectedFeet.y = agent.nextPosition.y;
+                    navigationOriginFound = NavMesh.SamplePosition(
+                        projectedFeet, out hit, agentProxySampleRadius, filter);
+                }
             }
 
             sampledNavigationOrigin = navigationOriginFound ? hit.position : feet;
@@ -373,14 +447,19 @@ public class AINavMeshDriver : MonoBehaviour
     {
         if (IsExitingParkourSurface)
         {
+            proxyStallElapsed = 0f;
             FollowParkourSurfaceExit();
             return;
         }
+
+        if (TryWaitAtChaseApproach())
+            return;
 
         if (!hasDestination || !characterPathValid || characterPathCornerCount == 0)
         {
             DebugNavigationStatus = "No character path; continuing traversal and retrying";
             ContinueParkourTravel();
+            RecoverStalledProxy();
             return;
         }
 
@@ -388,7 +467,8 @@ public class AINavMeshDriver : MonoBehaviour
         // project below/behind a detached character; it is not a waypoint.
         if (characterPath.status == NavMeshPathStatus.PathPartial && characterPathCornerCount < 2)
         {
-            WaitForTraversalAtPartialEnd();
+            proxyStallElapsed = 0f;
+            WaitForTraversalAtPathEnd();
             return;
         }
 
@@ -410,6 +490,7 @@ public class AINavMeshDriver : MonoBehaviour
                     parkourDetector.SetObstacleDetectionDirection(direction);
                 DebugNavigationStatus = partialPath
                     ? "Following partial path from character" : "Following path from character";
+                proxyStallElapsed = 0f;
                 return;
             }
 
@@ -417,13 +498,15 @@ public class AINavMeshDriver : MonoBehaviour
             {
                 if (partialPath)
                 {
-                    WaitForTraversalAtPartialEnd();
+                    proxyStallElapsed = 0f;
+                    WaitForTraversalAtPathEnd();
                     return;
                 }
                 Vector3 feet = transform.position +
                     CharacterControllerGeometry.GetWorldBottomOffset(characterController);
                 if (Mathf.Abs(feet.y - corner.y) <= agentProxyGroundCheckDistance)
                 {
+                    proxyStallElapsed = 0f;
                     DebugNavigationStatus = "Character reached destination";
                     StopNavigationIntent();
                 }
@@ -431,12 +514,65 @@ public class AINavMeshDriver : MonoBehaviour
                 {
                     DebugNavigationStatus = "Above destination; continuing traversal";
                     ContinueParkourTravel();
+                    RecoverStalledProxy();
                 }
                 return;
             }
 
             characterPathCornerIndex++;
         }
+    }
+
+    private void RecoverStalledProxy()
+    {
+        if (!HasNavigationDemand || Time.time < nextProxyRecoveryTime)
+            return;
+
+        if (proxyStallElapsed <= 0f ||
+            HorizontalDistance(proxyProgressOrigin, transform.position) >= SurfaceExitProgressDistance ||
+            Mathf.Abs(transform.position.y - proxyProgressOrigin.y) >= SurfaceExitProgressDistance)
+        {
+            proxyProgressOrigin = transform.position;
+            proxyStallElapsed = 0f;
+        }
+
+        proxyStallElapsed += Time.deltaTime;
+        if (proxyStallElapsed < SurfaceExitStallSeconds)
+            return;
+
+        proxyStallElapsed = 0f;
+        nextProxyRecoveryTime = Time.time + SurfaceExitRetrySeconds;
+        Vector3 feet = CharacterFeet;
+        if (!TryGetGroundSupport(feet, out _) && !HasGroundedParkourFootContact())
+            return;
+
+        surfaceExitInitialDirection = parkourTravelDirection.sqrMagnitude > 0.001f
+            ? parkourTravelDirection : transform.forward;
+        surfaceExitInitialDirection.y = 0f;
+        surfaceExitInitialDirection.Normalize();
+        nextSurfaceExitDirection = 0;
+        FindAlternativeSurfaceExit(requireDrop: true);
+        if (surfaceExitLanding.HasValue)
+        {
+            SetParkourSurfaceExit(true, surfaceExitLanding);
+            DebugNavigationStatus = "Taking checked drop from stalled proxy";
+        }
+    }
+
+    private bool HasGroundedParkourFootContact()
+    {
+        if (!IsCharacterGrounded())
+            return false;
+
+        // A round foot can rest on a rail between all the support rays.
+        // This contact only permits the checked drop search, never proxy sync.
+        CharacterControllerGeometry.GetCapsulePoints(characterController,
+            transform.TransformPoint(characterController.center), out _, out Vector3 bottom, out float radius);
+        float lift = Mathf.Max(0.12f, characterController.skinWidth * 2f);
+        return Physics.SphereCast(bottom + Vector3.up * lift, Mathf.Max(0.05f, radius - characterController.skinWidth),
+            Vector3.down, out RaycastHit contact, lift + agentProxyGroundCheckDistance,
+            GroundProbeMask & agentProxyObstacleLayer.value, QueryTriggerInteraction.Ignore) &&
+            contact.normal.y > 0.1f;
     }
 
     private void ContinueParkourTravel()
@@ -493,7 +629,7 @@ public class AINavMeshDriver : MonoBehaviour
         ContinueParkourTravel();
     }
 
-    private void FindAlternativeSurfaceExit()
+    private void FindAlternativeSurfaceExit(bool requireDrop = false)
     {
         Vector3 feet = transform.position + CharacterControllerGeometry.GetWorldBottomOffset(characterController);
         CharacterControllerGeometry.GetCapsulePoints(characterController,
@@ -525,6 +661,9 @@ public class AINavMeshDriver : MonoBehaviour
                     continue;
 
                 float drop = Mathf.Max(0f, feet.y - support.point.y);
+                if (requireDrop && drop <= agentProxyGroundCheckDistance)
+                    continue;
+
                 // The capsule may brush the platform while stepping off. Check the
                 // fall corridor once the projected landing clears the top edge.
                 if (drop > probeLift && Physics.CapsuleCast(capsuleTop + offset, capsuleBottom + offset,
@@ -542,15 +681,27 @@ public class AINavMeshDriver : MonoBehaviour
         }
     }
 
-    private void WaitForTraversalAtPartialEnd()
+    private bool TryWaitAtChaseApproach()
+    {
+        if (!hasDestination || !isChaseApproach ||
+            HorizontalDistance(CharacterFeet, destination) > Mathf.Max(0.15f, agent.stoppingDistance) ||
+            Mathf.Abs(CharacterFeet.y - destination.y) > SurfaceReentryHeightTolerance)
+            return false;
+
+        WaitForTraversalAtPathEnd(partialPath: false);
+        return true;
+    }
+
+    private void WaitForTraversalAtPathEnd(bool partialPath = true)
     {
         // A partial endpoint is the edge of reachable navigation, not arrival
         // at the requested destination. Keep planning and let the existing
         // detector/evaluators authorize a physical crossing. Never walk blindly
         // beyond the NavMesh toward a wall, drop, or unsupported gap.
-        DebugNavigationStatus = "Partial path end; waiting for parkour";
+        DebugNavigationStatus = partialPath
+            ? "Partial path end; waiting for parkour" : "Chase approach reached; waiting for parkour";
         IsWaitingForTraversal = true;
-        Vector3 direction = destination - transform.position;
+        Vector3 direction = (chaseTraversalTarget ?? destination) - transform.position;
         direction.y = 0f;
         direction = direction.sqrMagnitude > 0.001f ? direction.normalized : transform.forward;
         // Waiting must allow stamina to regenerate. Action arbitration can
@@ -590,6 +741,13 @@ public class AINavMeshDriver : MonoBehaviour
     public void SetPreciseDestination(Vector3 newDestination)
     {
         SetDestination(newDestination, preciseStoppingDistance);
+    }
+
+    public void SetChaseDestination(Vector3 waypoint, Vector3 targetFeet, bool approach)
+    {
+        SetDestination(waypoint, approach ? preciseStoppingDistance : stoppingDistance);
+        chaseTraversalTarget = targetFeet;
+        isChaseApproach = approach;
     }
 
     public void BeginParkourAlignment(Vector3 direction)
@@ -654,6 +812,8 @@ public class AINavMeshDriver : MonoBehaviour
 
     private void SetDestination(Vector3 newDestination, float arrivalDistance)
     {
+        chaseTraversalTarget = null;
+        isChaseApproach = false;
         if (!hasDestination || (destination - newDestination).sqrMagnitude > 0.0001f)
         {
             characterPathValid = false;
@@ -669,32 +829,58 @@ public class AINavMeshDriver : MonoBehaviour
     public void ClearDestination()
     {
         IsWaitingForTraversal = false;
+        // A retarget can abandon the approach. A physical crossing already
+        // underway needs its remaining movement and landing recovery.
+        bool finishingLink = IsUsingParkourLink && (linkMoving || isParkourTraversalActive);
+        if (!finishingLink)
+            CancelParkourLink();
         EndParkourAlignment();
         SetParkourSurfaceExit(false);
+        surfaceReentryPoint = null;
+        nextSurfaceReentrySearchTime = 0f;
+        proxyStallElapsed = 0f;
+        nextProxyRecoveryTime = 0f;
         nextSurfaceConnectionCheckTime = 0f;
-        hasDestination = false;
-        characterPathValid = false;
         parkourTravelDirection = Vector3.zero;
         sprintRequested = false;
 
+        ResetNavigationDestination();
+        if (movementIntent != null && !finishingLink)
+            StopNavigationIntent();
+    }
+
+    // A failed tactical search releases its waypoint without restarting
+    // physical recovery, which may need several decision ticks to finish.
+    public void ClearTacticalDestination()
+    {
+        if (hasDestination)
+            ResetNavigationDestination();
+    }
+
+    private void ResetNavigationDestination()
+    {
+        hasDestination = false;
+        chaseTraversalTarget = null;
+        isChaseApproach = false;
+        characterPathValid = false;
         if (agent != null)
         {
-            if (agent.isOnNavMesh)
+            if (!IsUsingParkourLink && agent.isOnNavMesh && !agent.isOnOffMeshLink)
                 agent.ResetPath();
 
             agent.stoppingDistance = stoppingDistance;
         }
-
-        if (movementIntent != null)
-            StopNavigationIntent();
     }
 
     public void ResetForSpawn(Vector3 feet)
     {
+        CancelParkourLink();
+        RestoreParkourLinkArea();
         ClearDestination();
         isParkourTraversalActive = false;
         parkourRecoveryPending = false;
         IsOnParkourSurface = false;
+        attachedObstacleSupport = null;
         navigationOriginFrame = -1;
         repathTimer = 0f;
         movementIntent.SetMovementIntent(Vector3.zero, transform.forward);
@@ -722,6 +908,11 @@ public class AINavMeshDriver : MonoBehaviour
 
     private void OnDisable()
     {
+        CancelParkourLink();
+        RestoreParkourLinkArea();
+        surfaceReentryPoint = null;
+        proxyStallElapsed = 0f;
+        nextProxyRecoveryTime = 0f;
         EndParkourAlignment();
         if (movementIntent != null)
             StopNavigationIntent();
@@ -761,6 +952,11 @@ public class AINavMeshDriver : MonoBehaviour
     public void BeginParkourTraversal()
     {
         SetParkourSurfaceExit(false);
+        surfaceReentryPoint = null;
+        nextSurfaceReentrySearchTime = 0f;
+        attachedObstacleSupport = null;
+        proxyStallElapsed = 0f;
+        nextProxyRecoveryTime = 0f;
         nextSurfaceConnectionCheckTime = 0f;
         parkourTravelDirection = movementIntent.MovementDirection;
         if (parkourTravelDirection.sqrMagnitude <= 0.001f)
@@ -802,10 +998,13 @@ public class AINavMeshDriver : MonoBehaviour
 
     private bool CompleteParkourRecovery(float sampleRadius)
     {
+        if (activeParkourLink != null)
+            return FinishParkourLink();
+
         parkourRecoveryPending = false;
         bool synced = SyncAgentProxyPosition(sampleRadius);
         proxySyncFailed = !synced;
-        if (agent.isOnNavMesh)
+        if (agent.isOnNavMesh && !agent.isOnOffMeshLink)
             agent.ResetPath();
         repathTimer = 0f;
 
@@ -816,7 +1015,7 @@ public class AINavMeshDriver : MonoBehaviour
             agent.isStopped = IsOnParkourSurface;
 
         isParkourTraversalActive = false;
-        return synced || IsOnParkourSurface;
+        return synced || IsOnParkourSurface || IsReenteringNavMesh;
     }
 
     private bool IsCharacterGrounded()
@@ -828,26 +1027,9 @@ public class AINavMeshDriver : MonoBehaviour
     {
         Vector3 feetPosition = transform.position +
             CharacterControllerGeometry.GetWorldBottomOffset(characterController);
-        bool hasGroundSupport = false;
-        bool standingOnObstacle = false;
-        if (characterController != null && characterController.isGrounded)
-        {
-            float probeOffset = Mathf.Max(0.05f, characterController.skinWidth * 2f);
-            Vector3 rayOrigin = feetPosition + Vector3.up * probeOffset;
-            // Require an actual surface under the feet. At an edge the capsule
-            // can still report grounded while this ray no longer hits anything.
-            hasGroundSupport = Physics.Raycast(
-                rayOrigin,
-                Vector3.down,
-                out RaycastHit groundHit,
-                agentProxyGroundCheckDistance + probeOffset,
-                Physics.DefaultRaycastLayers & ~(1 << gameObject.layer),
-                QueryTriggerInteraction.Ignore);
-            standingOnObstacle = hasGroundSupport &&
-                (agentProxyObstacleLayer.value & (1 << groundHit.collider.gameObject.layer)) != 0;
-        }
-
-        IsOnParkourSurface = standingOnObstacle;
+        bool hasGroundSupport = TryGetGroundSupport(feetPosition, out RaycastHit groundHit);
+        bool standingOnObstacle = hasGroundSupport &&
+            (agentProxyObstacleLayer.value & (1 << groundHit.collider.gameObject.layer)) != 0;
 
         if (agent == null || !agent.enabled)
             return false;
@@ -856,14 +1038,46 @@ public class AINavMeshDriver : MonoBehaviour
             ? sampleRadius
             : agentProxySampleRadius;
 
-        if (hasGroundSupport && !standingOnObstacle &&
-            TryReattachProxyAtLanding(feetPosition, proxySampleRadius))
+        if (hasGroundSupport)
         {
-            SetParkourSurfaceExit(false);
-            nextSurfaceConnectionCheckTime = 0f;
-            return true;
+            if (attachedObstacleSupport != groundHit.collider)
+                attachedObstacleSupport = null;
+
+            // Ordinary ground tracking may use the wider landing sample. During
+            // recovery that sample would bind to the edge before our feet got there.
+            if ((!standingOnObstacle && !IsProxyDetached &&
+                    TrySampleSupportedNavMesh(feetPosition, groundHit,
+                        Mathf.Min(proxySampleRadius, Mathf.Max(0.1f, agent.radius)), out NavMeshHit landingHit) &&
+                    TryReattachProxyAtLanding(landingHit)) ||
+                TryReattachOnSupportedNavMesh(feetPosition, groundHit, standingOnObstacle))
+            {
+                IsOnParkourSurface = false;
+                attachedObstacleSupport = standingOnObstacle ? groundHit.collider : null;
+                surfaceReentryPoint = null;
+                SetParkourSurfaceExit(false);
+                nextSurfaceConnectionCheckTime = 0f;
+                return true;
+            }
+
+            if (TryWalkBackToNavMesh(feetPosition, groundHit, proxySampleRadius))
+            {
+                IsOnParkourSurface = standingOnObstacle;
+                if (agent.isOnNavMesh)
+                {
+                    agent.isStopped = true;
+                    agent.velocity = Vector3.zero;
+                }
+                return false;
+            }
+        }
+        else if (IsReenteringNavMesh)
+        {
+            surfaceReentryPoint = null;
+            nextSurfaceReentrySearchTime = Time.time + SurfaceExitRetrySeconds;
+            StopNavigationIntent();
         }
 
+        IsOnParkourSurface = standingOnObstacle;
         if (!agent.isOnNavMesh)
             return false;
 
@@ -876,7 +1090,7 @@ public class AINavMeshDriver : MonoBehaviour
             return false;
         }
 
-        UpdateParkourSurfaceExit(feetPosition);
+        UpdateParkourSurfaceExit(feetPosition, groundHit);
         Vector3 sampleOrigin = feetPosition;
         sampleOrigin.y = agent.nextPosition.y;
 
@@ -903,12 +1117,235 @@ public class AINavMeshDriver : MonoBehaviour
         return true;
     }
 
-    private bool TryReattachProxyAtLanding(Vector3 feetPosition, float sampleRadius)
+    private float SurfaceReentryHeightTolerance =>
+        agentProxyGroundCheckDistance + characterController.skinWidth * 2f;
+
+    private float SurfaceReentryArrivalDistance => Mathf.Max(0.08f, characterController.skinWidth);
+
+    private int GroundProbeMask => Physics.DefaultRaycastLayers & ~(1 << gameObject.layer);
+
+    private float MinimumGroundNormal =>
+        Mathf.Cos(Mathf.Min(89f, characterController.slopeLimit) * Mathf.Deg2Rad);
+
+    private bool TryGetGroundSupport(Vector3 feet, out RaycastHit support)
     {
-        float heightTolerance = agentProxyGroundCheckDistance + characterController.skinWidth * 2f;
-        if (!TrySampleLandingPosition(feetPosition, sampleRadius, out NavMeshHit hit))
+        support = default;
+        if (!IsCharacterGrounded())
             return false;
 
+        float lift = Mathf.Max(0.05f, characterController.skinWidth * 2f);
+        float minimumGroundNormal = MinimumGroundNormal;
+        Vector3 origin = feet + Vector3.up * lift;
+        bool centerSupports = Physics.Raycast(origin, Vector3.down, out support, agentProxyGroundCheckDistance + lift,
+            GroundProbeMask, QueryTriggerInteraction.Ignore) && support.normal.y >= minimumGroundNormal;
+        float nearestHeight = centerSupports ? Mathf.Abs(support.point.y - feet.y) : float.PositiveInfinity;
+        if (nearestHeight <= lift)
+            return true;
+
+        // The capsule may still be grounded on a lip outside the center ray.
+        // Keep these checks short and inside its footprint.
+        Vector3 scale = characterController.transform.lossyScale;
+        float horizontalScale = Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+        float inset = Mathf.Max(0.01f, (characterController.radius - characterController.skinWidth) * horizontalScale);
+        for (int i = 0; i < 16; i++)
+        {
+            float probeDistance = i < 8 ? inset * 0.8f : inset * 0.4f;
+            Vector3 offset = Quaternion.AngleAxis((i % 8) * 45f, Vector3.up) * Vector3.forward * probeDistance;
+            if (!Physics.Raycast(origin + offset, Vector3.down, out RaycastHit candidate,
+                    agentProxyGroundCheckDistance + lift, GroundProbeMask, QueryTriggerInteraction.Ignore) ||
+                candidate.normal.y < minimumGroundNormal)
+                continue;
+
+            float height = Mathf.Abs(candidate.point.y - feet.y);
+            if (height < nearestHeight)
+            {
+                nearestHeight = height;
+                support = candidate;
+            }
+        }
+
+        return nearestHeight < float.PositiveInfinity;
+    }
+
+    private bool TryReattachOnSupportedNavMesh(Vector3 feet, RaycastHit support, bool standingOnObstacle)
+    {
+        bool needsObstacleRoute = standingOnObstacle && !IsReenteringNavMesh && attachedObstacleSupport == null;
+        if (needsObstacleRoute && (!HasNavigationDemand || Time.time < nextSurfaceReentrySearchTime ||
+                (!hasDestination && !agent.isOnNavMesh)))
+            return false;
+
+        if (!TrySampleSupportedNavMesh(feet, support, SurfaceReentryHeightTolerance, out NavMeshHit hit) ||
+            HorizontalDistance(feet, hit.position) > SurfaceReentryArrivalDistance)
+            return false;
+
+        if (needsObstacleRoute)
+        {
+            // A landing already on an isolated baked top may still need the
+            // ordinary drop recovery if there is no usable route there.
+            surfaceConnectionPath ??= new NavMeshPath();
+            var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+            Vector3 routeTarget = hasDestination ? destination : agent.nextPosition;
+            if (!NavMesh.CalculatePath(hit.position, routeTarget, filter, surfaceConnectionPath) ||
+                surfaceConnectionPath.status != NavMeshPathStatus.PathComplete)
+                return false;
+        }
+
+        return TryReattachProxyAtLanding(hit);
+    }
+
+    private bool TryWalkBackToNavMesh(Vector3 feet, RaycastHit support, float sampleRadius)
+    {
+        if (surfaceReentryPoint.HasValue)
+        {
+            Vector3 target = surfaceReentryPoint.Value;
+            float distance = HorizontalDistance(feet, target);
+            if (surfaceReentryProgressDistance - distance >= SurfaceExitProgressDistance)
+            {
+                surfaceReentryProgressDistance = distance;
+                surfaceReentryElapsed = 0f;
+            }
+
+            surfaceReentryElapsed += Time.deltaTime;
+            if (surfaceReentryElapsed < SurfaceExitStallSeconds)
+            {
+                if (Time.time < nextSurfaceReentrySearchTime)
+                    return true;
+
+                nextSurfaceReentrySearchTime = Time.time + Mathf.Max(0.05f, repathInterval);
+                if (CanWalkAcrossSurface(feet, support, target))
+                    return true;
+            }
+
+            surfaceReentryPoint = null;
+            nextSurfaceReentrySearchTime = Time.time + SurfaceExitRetrySeconds;
+            StopNavigationIntent();
+            return false;
+        }
+
+        if (Time.time < nextSurfaceReentrySearchTime ||
+            (!HasNavigationDemand && !isParkourTraversalActive && !IsExitingParkourSurface))
+            return false;
+
+        nextSurfaceReentrySearchTime = Time.time + Mathf.Max(0.05f, repathInterval);
+        var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+        for (int i = 0; i <= 8; i++)
+        {
+            Vector3 probe = feet;
+            float radius = sampleRadius;
+            if (i > 0)
+            {
+                radius *= 0.5f;
+                probe += Quaternion.AngleAxis((i - 1) * 45f, Vector3.up) * Vector3.forward * radius;
+            }
+
+            probe = ProjectToSupportPlane(probe, support);
+            if (!NavMesh.SamplePosition(probe, out NavMeshHit hit, radius, filter))
+                continue;
+
+            float distance = HorizontalDistance(feet, hit.position);
+            if (distance > sampleRadius || !CanWalkAcrossSurface(feet, support, hit.position))
+                continue;
+
+            if (distance <= SurfaceReentryArrivalDistance)
+                return false;
+
+            surfaceReentryPoint = hit.position;
+            surfaceReentryProgressDistance = distance;
+            surfaceReentryElapsed = 0f;
+            return true;
+        }
+
+        return false;
+    }
+
+    private bool TrySampleSupportedNavMesh(Vector3 feet, RaycastHit support, float radius, out NavMeshHit hit)
+    {
+        var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+        return NavMesh.SamplePosition(ProjectToSupportPlane(feet, support), out hit, radius, filter) &&
+            CanWalkAcrossSurface(feet, support, hit.position);
+    }
+
+    private static Vector3 ProjectToSupportPlane(Vector3 point, RaycastHit support)
+    {
+        Vector3 offset = point - support.point;
+        point.y = support.point.y -
+            (support.normal.x * offset.x + support.normal.z * offset.z) / support.normal.y;
+        return point;
+    }
+
+    private bool CanWalkAcrossSurface(Vector3 feet, RaycastHit initialSupport, Vector3 navPoint)
+    {
+        Vector3 offset = navPoint - feet;
+        offset.y = 0f;
+        float distance = offset.magnitude;
+        CharacterControllerGeometry.GetCapsulePoints(characterController,
+            transform.TransformPoint(characterController.center), out Vector3 capsuleTop,
+            out Vector3 capsuleBottom, out float radius);
+        float probeRadius = Mathf.Max(0.05f, radius - characterController.skinWidth);
+        float minimumGroundNormal = MinimumGroundNormal;
+        int steps = Mathf.Max(1, Mathf.CeilToInt(distance / Mathf.Clamp(radius * 0.5f, 0.1f, 0.25f)));
+        float walkableRise = distance / steps * Mathf.Tan(Mathf.Min(89f, characterController.slopeLimit) * Mathf.Deg2Rad);
+        float stepHeight = Mathf.Max(0.05f,
+            Mathf.Max(characterController.stepOffset, walkableRise) + characterController.skinWidth);
+        float edgeDistance = HorizontalDistance(feet, initialSupport.point);
+        RaycastHit support = initialSupport;
+        Vector3 previousCapsuleOffset = Vector3.zero;
+
+        for (int step = 1; step <= steps; step++)
+        {
+            Vector3 position = ProjectToSupportPlane(feet + offset * ((float)step / steps), support);
+            if (Physics.Raycast(position + Vector3.up * stepHeight, Vector3.down, out RaycastHit nextSupport,
+                    stepHeight * 2f, GroundProbeMask, QueryTriggerInteraction.Ignore))
+            {
+                if (nextSupport.normal.y < minimumGroundNormal ||
+                    (edgeDistance <= 0.001f && Mathf.Abs(nextSupport.point.y - support.point.y) > stepHeight))
+                    return false;
+                support = nextSupport;
+                edgeDistance = 0f;
+                position.y = support.point.y;
+            }
+            else
+            {
+                // From an offset contact, the initial steps can move inward
+                // within the supported footprint. The endpoint needs support
+                // under its center, and later gaps are always rejected.
+                float nextEdgeDistance = HorizontalDistance(position, initialSupport.point);
+                if (step == steps || nextEdgeDistance >= edgeDistance)
+                    return false;
+                edgeDistance = nextEdgeDistance;
+            }
+
+            // Lift a standing capsule just enough for its round base to clear
+            // the slope, then sweep the body's actual 3D approach to this pose.
+            position.y += probeRadius * (1f / support.normal.y - 1f);
+            Vector3 capsuleOffset = position - feet;
+            Vector3 movement = capsuleOffset - previousCapsuleOffset;
+            float movementDistance = movement.magnitude;
+            if (movementDistance > 0.001f && Physics.CapsuleCast(capsuleTop + previousCapsuleOffset,
+                    capsuleBottom + previousCapsuleOffset, probeRadius, movement / movementDistance,
+                    out _, movementDistance, GroundProbeMask, QueryTriggerInteraction.Ignore))
+                return false;
+            if (Physics.CheckCapsule(capsuleTop + capsuleOffset, capsuleBottom + capsuleOffset,
+                    probeRadius, GroundProbeMask, QueryTriggerInteraction.Ignore))
+                return false;
+            previousCapsuleOffset = capsuleOffset;
+        }
+
+        float navHeight = navPoint.y - support.point.y;
+        float maxBelowSupport = Mathf.Max(0.1f, agentProxyGroundCheckDistance * 0.5f + characterController.skinWidth);
+        return navHeight >= -maxBelowSupport && navHeight <= SurfaceReentryHeightTolerance;
+    }
+
+    private static float HorizontalDistance(Vector3 from, Vector3 to)
+    {
+        Vector3 delta = to - from;
+        delta.y = 0f;
+        return delta.magnitude;
+    }
+
+    private bool TryReattachProxyAtLanding(NavMeshHit hit)
+    {
+        float heightTolerance = agentProxyGroundCheckDistance + characterController.skinWidth * 2f;
         bool wasDetached = IsProxyDetached;
         if (agent.isOnNavMesh)
             agent.nextPosition = hit.position;
@@ -930,7 +1367,8 @@ public class AINavMeshDriver : MonoBehaviour
 
         if (wasDetached || rebound || agent.isStopped)
         {
-            agent.ResetPath();
+            if (!agent.isOnOffMeshLink)
+                agent.ResetPath();
             agent.velocity = Vector3.zero;
             characterPathValid = false;
             navigationOriginFrame = -1;
@@ -964,7 +1402,7 @@ public class AINavMeshDriver : MonoBehaviour
         return delta.sqrMagnitude <= horizontalTolerance * horizontalTolerance;
     }
 
-    private void UpdateParkourSurfaceExit(Vector3 feetPosition)
+    private void UpdateParkourSurfaceExit(Vector3 feetPosition, RaycastHit support)
     {
         if (IsExitingParkourSurface || Time.time < nextSurfaceConnectionCheckTime ||
             (!hasDestination && parkourTravelDirection.sqrMagnitude <= 0.001f))
@@ -979,11 +1417,8 @@ public class AINavMeshDriver : MonoBehaviour
             agentTypeID = agent.agentTypeID,
             areaMask = agent.areaMask
         };
-        float surfaceHeightTolerance = agentProxyGroundCheckDistance +
-            characterController.skinWidth * 2f;
-        bool hasTopNavMesh = NavMesh.SamplePosition(
-            feetPosition, out NavMeshHit topHit, agentProxySampleRadius, filter) &&
-            Mathf.Abs(topHit.position.y - feetPosition.y) <= surfaceHeightTolerance;
+        bool hasTopNavMesh = TrySampleSupportedNavMesh(
+            feetPosition, support, agentProxySampleRadius, out NavMeshHit topHit);
 
         // Allocate on the main thread, never in a MonoBehaviour field initializer.
         surfaceConnectionPath ??= new NavMeshPath();
@@ -995,7 +1430,7 @@ public class AINavMeshDriver : MonoBehaviour
             SetParkourSurfaceExit(true);
     }
 
-    private void SetParkourSurfaceExit(bool exiting)
+    private void SetParkourSurfaceExit(bool exiting, Vector3? landing = null)
     {
         if (IsExitingParkourSurface == exiting)
             return;
@@ -1005,7 +1440,7 @@ public class AINavMeshDriver : MonoBehaviour
         repathTimer = 0f;
         navigationOriginFrame = -1;
         surfaceExitElapsed = 0f;
-        surfaceExitLanding = null;
+        surfaceExitLanding = landing;
         surfaceExitProgressOrigin = transform.position;
         nextSurfaceExitDirection = 0;
 

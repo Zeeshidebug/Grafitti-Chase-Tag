@@ -134,9 +134,21 @@ public class AIActionController : MonoBehaviour
         if (navMeshDriver.IsParkourTraversalActive)
             return;
 
-        // The exit owns movement until landing. An edge detected as another
-        // obstacle must not start an alignment that turns the character back.
-        if (navMeshDriver.IsExitingParkourSurface)
+        if (navMeshDriver.IsUsingParkourLink)
+        {
+            TryTraverseParkourLink();
+            return;
+        }
+
+        // Recovery owns movement while the character exits or returns to the
+        // NavMesh. Ignore obstacles that would start a competing alignment.
+        if (navMeshDriver.IsExitingParkourSurface || navMeshDriver.IsReenteringNavMesh)
+        {
+            EndParkourAlignment();
+            return;
+        }
+
+        if (!navMeshDriver.CanStartLocalParkour())
         {
             EndParkourAlignment();
             return;
@@ -271,6 +283,25 @@ public class AIActionController : MonoBehaviour
 
         EndParkourAlignment();
         retryCooldownTimer = failedStartRetryCooldown;
+    }
+
+    private void TryTraverseParkourLink()
+    {
+        ParkourNavigationLink link = navMeshDriver.ReadyParkourLink;
+        if (link == null || characterState.CurrentState != LocomotionState.Grounded ||
+            Vector3.Angle(transform.forward, navMeshDriver.ParkourLinkDirection) > vaultFacingAngleTolerance ||
+            !parkourCandidateEvaluator.TryGetCurrentObstacle(out ParkourObstacleData obstacle) ||
+            (link.Obstacle != null && obstacle.ObstacleCollider != link.Obstacle))
+            return;
+
+        if (parkourCandidateEvaluator.TryGetVaultInitiationCandidate(out VaultCandidate candidate) &&
+            Vector3.Dot(candidate.TravelDirection, navMeshDriver.ParkourLinkDirection) > 0.7f &&
+            Vector3.Distance(candidate.LandingSurfacePosition, navMeshDriver.ParkourLinkLanding) <= link.LandingTolerance &&
+            vaultExecutor.TryExecute(candidate))
+        {
+            navMeshDriver.SetParkourMovementIntent(candidate.TravelDirection);
+            parkourCandidateEvaluator.NotifyActionStarted(obstacle.ObstacleCollider);
+        }
     }
 
     private bool TryStartJump(

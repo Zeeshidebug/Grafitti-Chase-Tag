@@ -50,6 +50,7 @@ public class CharacterMovement : MonoBehaviour
     public event System.Action Landed;
     public float SprintSpeed => sprintSpeed;
     public float JumpHeight => jumpHeight;
+    public float Gravity => gravity;
     public Vector3 CurrentVelocity { get; private set; }
     public float VerticalVelocity => verticalVelocity;
     public bool HasGroundSupport => !awaitingSpawnContact && characterController.isGrounded &&

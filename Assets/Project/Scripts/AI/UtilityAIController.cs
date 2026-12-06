@@ -1,10 +1,9 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
 [RequireComponent(typeof(AITokenEvaluator))]
-public class UtilityAIController : MonoBehaviour
+public partial class UtilityAIController : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private RoleController roleController;
@@ -104,6 +103,7 @@ public class UtilityAIController : MonoBehaviour
     private CharacterRole lastRole = CharacterRole.None;
     private Vector3 currentDestination;
     private bool hasCurrentDestination;
+    private bool currentEvadeDestinationIsLocal;
     private float commitmentTimer;
     private bool wasProxyDetached;
     private bool wasParkourTraversalActive;
@@ -242,6 +242,7 @@ public class UtilityAIController : MonoBehaviour
 
     public void ResetForSpawn()
     {
+        ResetChaseObservation();
         hasCurrentDestination = false;
         commitmentTimer = 0f;
         ClearTokenTarget();
@@ -299,16 +300,35 @@ public class UtilityAIController : MonoBehaviour
             // A destination chosen around the old proxy can be behind the
             // character. Re-evaluate tactical destinations from the new origin.
             wasProxyDetached = proxyDetached;
-            hasCurrentDestination = false;
             commitmentTimer = 0f;
             decisionTimer = 0f;
         }
 
-        if (exitingSurface && roleController.CurrentRole == lastRole &&
-            roleController.CurrentRole != CharacterRole.None)
+        CharacterRole role = roleController.CurrentRole;
+        bool roleChanged = role != lastRole;
+        if (roleChanged)
         {
-            // Local candidates on the isolated top must not redirect the exit.
-            DebugSelectedDecision = "Parkour Exit (Disconnected Top NavMesh)";
+            ClearCurrentDestination();
+            ResetChaseObservation();
+            lastRole = role;
+            decisionTimer = 0f;
+            DebugSelectedDecision = "Role Changed";
+        }
+
+        if (role == CharacterRole.Chaser)
+            ObserveChaseTarget();
+
+        bool reenteringNavMesh = navMeshDriver.IsReenteringNavMesh;
+        if (navMeshDriver.IsUsingParkourLink && !roleChanged && role != CharacterRole.None)
+        {
+            DebugSelectedDecision = "Traversing planned parkour link";
+            return;
+        }
+
+        if ((exitingSurface || reenteringNavMesh) && !roleChanged && role != CharacterRole.None)
+        {
+            // The driver owns movement while it restores NavMesh contact.
+            DebugSelectedDecision = reenteringNavMesh ? "Reentering NavMesh" : "Parkour Exit (Disconnected Top NavMesh)";
             DebugCandidateLines.Clear();
             DebugCandidateCount = 0;
             DebugEligibleCount = 0;
@@ -321,8 +341,8 @@ public class UtilityAIController : MonoBehaviour
 
         if (!navMeshDriver.TryGetNavigationOrigin(out _))
         {
-            if (!proxyDetached || roleController.CurrentRole != lastRole)
-                ClearCurrentDestination();
+            if (!proxyDetached && role != CharacterRole.Chaser)
+                ClearCurrentDestination(resetRecovery: false);
             DebugSelectedDecision = "Waiting for NavMesh near character";
             return;
         }
@@ -332,24 +352,16 @@ public class UtilityAIController : MonoBehaviour
             0f,
             commitmentTimer - Time.deltaTime
         );
-        bool roleChanged = roleController.CurrentRole != lastRole;
-
-        if (!roleChanged && decisionTimer > 0f)
+        if (decisionTimer > 0f)
             return;
 
-        if (roleChanged)
-        {
-            ClearCurrentDestination();
-            DebugSelectedDecision = "Role Changed";
-        }
-
-        lastRole = roleController.CurrentRole;
-        decisionTimer = decisionInterval;
+        decisionTimer = role == CharacterRole.Chaser && !chasePlayerGrounded
+            ? Mathf.Min(decisionInterval, AirborneChaseDecisionInterval) : decisionInterval;
 
         if (TryMaintainCurrentTokenTarget())
             return;
 
-        switch (roleController.CurrentRole)
+        switch (role)
         {
             case CharacterRole.Chaser:
                 ChooseChaseDestination();
@@ -368,85 +380,6 @@ public class UtilityAIController : MonoBehaviour
                 break;
         }
     }
-
-    private void ChooseChaseDestination()
-    {
-        DebugSelectedDecision = "Chase";
-
-        float playerDistance = Vector3.Distance(
-            transform.position,
-            player.position
-        );
-
-        float score = EvaluateChaserDistance(playerDistance);
-
-        if (!NavMesh.SamplePosition(
-                player.position,
-                out NavMeshHit hit,
-                destinationSampleRadius,
-                new NavMeshQueryFilter {agentTypeID=navMeshAgent.agentTypeID,areaMask=navMeshAgent.areaMask}))
-        {
-            if (KeepDestinationForProxySearch())
-                return;
-
-            ClearCurrentDestination();
-            DebugDestination = Vector3.zero;
-
-            if (logDecisions)
-            {
-                Debug.Log(
-                    $"AI Chaser | Distance: {playerDistance:F2} | " +
-                    $"Chase Score: {score:F2} | No valid destination.",
-                    this
-                );
-            }
-
-            return;
-        }
-
-        DebugPlayerDistance = playerDistance;
-        DebugChaseScore = score;
-
-        NavMeshPath chasePath = EvaluationPath;
-        float chasePathLength = Vector3.Distance(
-            navMeshDriver.NavigationOrigin,
-            hit.position);
-
-        bool chasePathFound = navMeshDriver.TryCalculateNavigationPath(hit.position, chasePath);
-        bool chasePathComplete = chasePathFound && chasePath.status == NavMeshPathStatus.PathComplete;
-        if (chasePathComplete)
-        {
-            chasePathLength = NavMeshPathUtility.CalculateLength(chasePath, ref pathCorners);
-        }
-        else if (KeepDestinationForProxySearch())
-        {
-            return;
-        }
-
-        float playerDistanceAtDestination = Vector3.Distance(
-            hit.position,
-            player.position);
-
-        if (TryUseTokenDestination(
-                hit.position,
-                chasePathLength,
-                score,
-                playerDistanceAtDestination))
-        {
-            return;
-        }
-
-        navMeshDriver.SetDestination(hit.position);
-        DebugSelectedDecision = chasePathComplete ? "Chase" :
-            (chasePathFound && chasePath.status == NavMeshPathStatus.PathPartial
-                ? "Chase (partial: approach traversal)" : "Chase (waiting for path)");
-        DebugSelectedScore = score;
-        DebugSelectedDistance = playerDistance;
-        DebugSelectedPathLength = chasePathLength;
-        DebugSelectedPathQuality = chasePathComplete ? 1f : 0f;
-        DebugDestination = hit.position;
-    }
-
 
     private void ChooseEvadeDestination()
     {
@@ -473,113 +406,31 @@ public class UtilityAIController : MonoBehaviour
 
         List<EvadeCandidate> candidates = evadeCandidates;
         candidates.Clear();
-        float bestScore = float.NegativeInfinity;
+        float bestScore = CollectEvadeCandidates(navigationOrigin, awayFromPlayer, evadeSearchRadius, false);
+        bool currentDestinationValid =
+            TryGetCurrentEvadeScore(out float currentScore, out float currentPathLength, out float currentPathQuality);
+        bool useLocalEscape = false;
 
-        int count = Mathf.Max(4, evadeCandidateCount);
-
-        for (int i = 0; i < count; i++)
+        if (candidates.Count == 0 && !currentDestinationValid)
         {
-            float angle = i * 360f / count;
-
-            Vector3 direction =
-                Quaternion.AngleAxis(angle, Vector3.up) * awayFromPlayer;
-
-            Vector3 rawPosition =
-                navigationOrigin + direction * evadeSearchRadius;
-
-            if (!NavMesh.SamplePosition(
-                    rawPosition,
-                    out NavMeshHit hit,
-                    destinationSampleRadius,
-                    new NavMeshQueryFilter {agentTypeID=navMeshAgent.agentTypeID,areaMask=navMeshAgent.areaMask}))
+            for (int divisor = 2; divisor <= 8 && candidates.Count == 0; divisor *= 2)
             {
-                DebugSampleFailureCount++;
-                DebugLastCandidateFailure = $"SamplePosition failed for candidate {i}; raw={rawPosition}";
-                if (logEvadeCandidates)
-                    DebugCandidateLines.Add($"Candidate {i}: SAMPLE FAILED | raw={rawPosition}");
-                continue;
+                float radius = evadeSearchRadius / divisor;
+                bestScore = CollectEvadeCandidates(navigationOrigin, awayFromPlayer, radius, true);
             }
 
-            DebugSampleSuccessCount++;
-            NavMeshPath path = EvaluationPath;
-
-            bool pathFound = navMeshDriver.TryCalculateNavigationPath(hit.position, path);
-            NavMeshPathStatus pathStatus = pathFound ? path.status : NavMeshPathStatus.PathInvalid;
-
-            if (pathStatus != NavMeshPathStatus.PathComplete)
-            {
-                if (pathStatus == NavMeshPathStatus.PathPartial)
-                    DebugPathPartialCount++;
-                else
-                    DebugPathInvalidCount++;
-
-                DebugLastCandidateFailure =
-                    $"Path failed for candidate {i}; found={pathFound}, status={pathStatus}, sampled={hit.position}";
-                if (logEvadeCandidates)
-                    DebugCandidateLines.Add($"Candidate {i}: PATH FAILED | found={pathFound} status={pathStatus} | sampled={hit.position}");
-                continue;
-            }
-
-            DebugPathCompleteCount++;
-
-            float distanceFromPlayer = Vector3.Distance(
-                hit.position,
-                player.position
-            );
-
-            // Compare path length and direct distance from the same NavMesh origin.
-            float straightDistance = Vector3.Distance(
-                navigationOrigin,
-                hit.position
-            );
-
-            float pathLength = NavMeshPathUtility.CalculateLength(path, ref pathCorners);
-
-            float pathQuality = EvaluatePathQuality(
-                straightDistance,
-                pathLength
-            );
-
-            float score = EvaluateEvadeUtility(
-                distanceFromPlayer,
-                pathQuality
-            );
-
-            EvadeCandidate candidate = new EvadeCandidate(
-                hit.position,
-                score,
-                distanceFromPlayer,
-                pathLength,
-                pathQuality
-            );
-
-            candidates.Add(candidate);
-            if (score > bestScore)
-                bestScore = score;
-
-            if (logEvadeCandidates)
-            {
-                DebugCandidateLines.Add(
-                    $"Score: {score:F2} | " +
-                    $"Player Dist: {distanceFromPlayer:F2}m | " +
-                    $"Path: {pathLength:F2}m | " +
-                    $"Quality: {pathQuality:F2}"
-                );
-            }
+            useLocalEscape = candidates.Count > 0;
         }
 
-        if (candidates.Count == 0)
+        if (candidates.Count == 0 && !currentDestinationValid)
         {
             DebugCandidateCount = 0;
             DebugEligibleCount = 0;
-            if (!KeepDestinationForProxySearch())
-            {
-                ClearCurrentDestination();
-                DebugSelectedDecision = "Evade (No Valid Candidate)";
-                DebugSelectedScore = 0f;
-                DebugSelectedDistance = 0f;
-                DebugDestination = Vector3.zero;
-            }
+            ClearCurrentDestination(resetRecovery: false);
+            DebugSelectedDecision = "Evade (No Valid Candidate)";
+            DebugSelectedScore = 0f;
+            DebugSelectedDistance = 0f;
+            DebugDestination = Vector3.zero;
 
             if (logDecisions)
             {
@@ -601,16 +452,13 @@ public class UtilityAIController : MonoBehaviour
             return;
         }
 
-        // Compare the current destination with the best candidate found above.
-        bool currentDestinationValid =
-            TryGetCurrentEvadeScore(out float currentScore, out float currentPathLength, out float currentPathQuality);
-
+        bool keepReachableEscape = candidates.Count == 0 && currentDestinationValid;
         bool keepCommitment = currentDestinationValid && commitmentTimer > 0f;
         float scoreAdvantage = bestScore - currentScore;
         bool keepHysteresis = currentDestinationValid && useDestinationHysteresis &&
             scoreAdvantage <= evadeSwitchingMargin;
 
-        if (keepCommitment || keepHysteresis)
+        if (keepReachableEscape || keepCommitment || keepHysteresis)
         {
             float currentPlayerDistance = Vector3.Distance(currentDestination, player.position);
             if (TryUseTokenDestination(
@@ -622,16 +470,22 @@ public class UtilityAIController : MonoBehaviour
                 return;
             }
 
-            navMeshDriver.SetDestination(currentDestination);
+            DriveCurrentEvadeDestination();
 
-            DebugSelectedDecision = keepCommitment ? "Evade (Committed)" : "Evade (Hysteresis)";
+            DebugSelectedDecision = keepReachableEscape ? "Evade (Keeping Reachable Destination)" :
+                keepCommitment ? "Evade (Committed)" : "Evade (Hysteresis)";
+            if (keepReachableEscape)
+            {
+                DebugCandidateCount = 0;
+                DebugEligibleCount = 0;
+            }
             DebugSelectedScore = currentScore;
             DebugSelectedDistance = currentPlayerDistance;
             DebugDestination = currentDestination;
             DebugSelectedPathLength = currentPathLength;
             DebugSelectedPathQuality = currentPathQuality;
 
-            if (logDecisions && keepCommitment)
+            if (logDecisions && !keepReachableEscape && keepCommitment)
             {
                 Debug.Log(
                     $"AI Evader | Keeping destination | " +
@@ -640,7 +494,7 @@ public class UtilityAIController : MonoBehaviour
                     this
                 );
             }
-            else if (logDecisions)
+            else if (logDecisions && !keepReachableEscape)
             {
                 Debug.Log(
                     $"AI Evader | Keeping destination | " +
@@ -689,7 +543,9 @@ public class UtilityAIController : MonoBehaviour
             return;
         }
 
-        SetCurrentDestination(selectedCandidate.Position);
+        SetCurrentDestination(selectedCandidate.Position, useLocalEscape);
+        if (useLocalEscape)
+            DebugSelectedDecision = "Evade (Local Escape)";
 
         DebugPlayerDistance = Vector3.Distance(
             transform.position,
@@ -704,6 +560,119 @@ public class UtilityAIController : MonoBehaviour
         DebugSelectedPathLength = selectedCandidate.PathLength;
         DebugSelectedPathQuality = selectedCandidate.PathQuality;
     }
+
+    private float CollectEvadeCandidates(
+        Vector3 navigationOrigin, Vector3 awayFromPlayer, float searchRadius, bool isLocalEscape)
+    {
+        float bestScore = float.NegativeInfinity;
+        var filter = new NavMeshQueryFilter { agentTypeID = navMeshAgent.agentTypeID, areaMask = navMeshAgent.areaMask };
+        float minimumPathLength = isLocalEscape ? Mathf.Max(0.5f, navMeshDriver.PreciseStoppingDistance * 2f) : 0f;
+        int count = Mathf.Max(4, evadeCandidateCount);
+
+        for (int i = 0; i < count; i++)
+        {
+            float angle = i * 360f / count;
+
+            Vector3 direction =
+                Quaternion.AngleAxis(angle, Vector3.up) * awayFromPlayer;
+
+            Vector3 rawPosition =
+                navigationOrigin + direction * searchRadius;
+
+            if (!NavMesh.SamplePosition(
+                    rawPosition,
+                    out NavMeshHit hit,
+                    destinationSampleRadius,
+                    filter))
+            {
+                DebugSampleFailureCount++;
+                DebugLastCandidateFailure = $"SamplePosition failed for candidate {i}; raw={rawPosition}";
+                if (logEvadeCandidates)
+                    DebugCandidateLines.Add($"Candidate {i}: SAMPLE FAILED | raw={rawPosition}");
+                continue;
+            }
+
+            DebugSampleSuccessCount++;
+            if (isLocalEscape)
+            {
+                Vector3 horizontalDisplacement = hit.position - transform.position;
+                horizontalDisplacement.y = 0f;
+                if (horizontalDisplacement.sqrMagnitude <= minimumPathLength * minimumPathLength)
+                    continue;
+            }
+
+            NavMeshPath path = EvaluationPath;
+
+            bool pathFound = navMeshDriver.TryCalculateNavigationPath(hit.position, path);
+            NavMeshPathStatus pathStatus = pathFound ? path.status : NavMeshPathStatus.PathInvalid;
+
+            if (pathStatus != NavMeshPathStatus.PathComplete)
+            {
+                if (pathStatus == NavMeshPathStatus.PathPartial)
+                    DebugPathPartialCount++;
+                else
+                    DebugPathInvalidCount++;
+
+                DebugLastCandidateFailure =
+                    $"Path failed for candidate {i}; found={pathFound}, status={pathStatus}, sampled={hit.position}";
+                if (logEvadeCandidates)
+                    DebugCandidateLines.Add($"Candidate {i}: PATH FAILED | found={pathFound} status={pathStatus} | sampled={hit.position}");
+                continue;
+            }
+
+            DebugPathCompleteCount++;
+
+            float distanceFromPlayer = Vector3.Distance(
+                hit.position,
+                player.position
+            );
+
+            // Compare path length and direct distance from the same NavMesh origin.
+            float straightDistance = Vector3.Distance(
+                navigationOrigin,
+                hit.position
+            );
+
+            float pathLength = NavMeshPathUtility.CalculateLength(path, ref pathCorners);
+            if (pathLength <= minimumPathLength)
+                continue;
+
+            float pathQuality = EvaluatePathQuality(
+                straightDistance,
+                pathLength
+            );
+
+            float score = EvaluateEvadeUtility(
+                distanceFromPlayer,
+                pathQuality
+            );
+
+            EvadeCandidate candidate = new EvadeCandidate(
+                hit.position,
+                score,
+                distanceFromPlayer,
+                pathLength,
+                pathQuality
+            );
+
+            evadeCandidates.Add(candidate);
+            if (score > bestScore)
+                bestScore = score;
+
+            if (logEvadeCandidates)
+            {
+                DebugCandidateLines.Add(
+                    $"Score: {score:F2} | " +
+                    $"Player Dist: {distanceFromPlayer:F2}m | " +
+                    $"Path: {pathLength:F2}m | " +
+                    $"Quality: {pathQuality:F2}"
+                );
+            }
+        }
+
+        return bestScore;
+    }
+
 
     private EvadeCandidate SelectWeightedRandom(
         List<EvadeCandidate> candidates)
@@ -752,13 +721,22 @@ public class UtilityAIController : MonoBehaviour
     }
 
 
-    private void SetCurrentDestination(Vector3 destination)
+    private void SetCurrentDestination(Vector3 destination, bool isLocalEscape)
     {
         currentDestination = destination;
         hasCurrentDestination = true;
+        currentEvadeDestinationIsLocal = isLocalEscape;
         commitmentTimer = minDestinationCommitment;
 
-        navMeshDriver.SetDestination(destination);
+        DriveCurrentEvadeDestination();
+    }
+
+    private void DriveCurrentEvadeDestination()
+    {
+        if (currentEvadeDestinationIsLocal)
+            navMeshDriver.SetPreciseDestination(currentDestination);
+        else
+            navMeshDriver.SetDestination(currentDestination);
     }
 
     private bool TryUseTokenDestination(
@@ -902,7 +880,7 @@ public class UtilityAIController : MonoBehaviour
         // Don't keep a destination that has already been reached.
         Vector3 arrivalOrigin = navMeshDriver.IsProxyDetached
             ? navigationOrigin : transform.position;
-        if (Vector3.Distance(arrivalOrigin, currentDestination)
+        if (!currentEvadeDestinationIsLocal && Vector3.Distance(arrivalOrigin, currentDestination)
             <= destinationArrivalDistance)
         {
             return false;
@@ -925,6 +903,9 @@ public class UtilityAIController : MonoBehaviour
         );
 
         pathLength = NavMeshPathUtility.CalculateLength(path, ref pathCorners);
+        if (currentEvadeDestinationIsLocal && pathLength <= navMeshDriver.PreciseStoppingDistance + 0.05f)
+            return false;
+
 
         pathQuality = EvaluatePathQuality(
             straightDistance,
@@ -978,7 +959,7 @@ public class UtilityAIController : MonoBehaviour
 
     private bool KeepDestinationForProxySearch()
     {
-        if (!navMeshDriver.IsProxyDetached)
+        if (!navMeshDriver.IsProxyDetached || !navMeshDriver.HasDestination)
             return false;
 
         // A temporary search failure must not erase the action's exit direction
@@ -987,14 +968,17 @@ public class UtilityAIController : MonoBehaviour
         return true;
     }
 
-    private void ClearCurrentDestination()
+    private void ClearCurrentDestination(bool resetRecovery = true)
     {
         hasCurrentDestination = false;
         commitmentTimer = 0f;
         ClearTokenTarget();
         DebugSelectedPathLength = 0f;
         DebugSelectedPathQuality = 0f;
-        navMeshDriver.ClearDestination();
+        if (resetRecovery)
+            navMeshDriver.ClearDestination();
+        else
+            navMeshDriver.ClearTacticalDestination();
     }
 
 
