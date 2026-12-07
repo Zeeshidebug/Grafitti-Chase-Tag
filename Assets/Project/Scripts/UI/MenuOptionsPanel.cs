@@ -5,7 +5,7 @@ using UnityEngine.UI;
 public sealed class MenuOptionsPanel : MonoBehaviour
 {
     [SerializeField] private ScrollRect scroll;
-    [SerializeField] private RectTransform volumeSection, controlsSection;
+    [SerializeField] private RectTransform volumeSection, howToPlaySection, controlsSection;
     [SerializeField] private Slider masterSlider, bgmSlider, sfxSlider;
     [SerializeField] private TMP_Text masterValue, bgmValue, sfxValue;
     [SerializeField] private Selectable volumeFocus;
@@ -66,16 +66,28 @@ public sealed class MenuOptionsPanel : MonoBehaviour
         AudioManager.Instance?.SaveVolumeSettings();
     }
 
-    internal Selectable Open(bool controls, Selectable back)
+    internal Selectable Open(bool tutorial, Selectable back)
     {
+        Scrollbar scrollbar = scroll != null ? scroll.verticalScrollbar : null;
         if (sfxSlider != null && back != null)
         {
             var sliderNavigation = sfxSlider.navigation;
             sliderNavigation.selectOnDown = back;
             sfxSlider.navigation = sliderNavigation;
+        }
+        if (back != null)
+        {
             var backNavigation = back.navigation;
             backNavigation.selectOnUp = sfxSlider;
+            if (scrollbar != null)
+                backNavigation.selectOnRight = scrollbar;
             back.navigation = backNavigation;
+        }
+        if (scrollbar != null)
+        {
+            var scrollbarNavigation = scrollbar.navigation;
+            scrollbarNavigation.selectOnLeft = back;
+            scrollbar.navigation = scrollbarNavigation;
         }
         if (scroll != null)
         {
@@ -84,10 +96,14 @@ public sealed class MenuOptionsPanel : MonoBehaviour
                 LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);
             scroll.StopMovement();
             scroll.verticalNormalizedPosition = 1f;
-            ScrollTo(controls ? controlsSection : volumeSection, alignTop: true);
+            RectTransform tutorialSection = howToPlaySection != null ? howToPlaySection : controlsSection;
+            ScrollTo(tutorial ? tutorialSection : volumeSection, alignTop: true);
             CaptureScrollLayout();
         }
-        return controls ? back : volumeFocus != null ? volumeFocus : masterSlider != null ? masterSlider : back;
+        if (tutorial)
+            return scrollbar != null ? scrollbar : back;
+
+        return volumeFocus != null ? volumeFocus : masterSlider != null ? masterSlider : back;
     }
 
     internal void RequestClose() => requestClose?.Invoke();

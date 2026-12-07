@@ -36,7 +36,7 @@ public class MainMenuController : MonoBehaviour
     private bool revealRequested;
     private MenuButtonFeedback returnFocus;
 
-    private enum Destination { Gameplay, Credits, Volume, Controls, Home, Exit }
+    private enum Destination { Gameplay, Credits, Volume, Tutorial, Home, Exit }
 
     private void Awake()
     {
@@ -97,7 +97,7 @@ public class MainMenuController : MonoBehaviour
 
     public void OpenControls()
     {
-        if (optionsPanel != null && options != null) Go(Destination.Controls, controls);
+        if (optionsPanel != null && options != null) Go(Destination.Tutorial, controls);
     }
 
     public void ExitGame() => Go(Destination.Exit, exit);
@@ -179,7 +179,7 @@ public class MainMenuController : MonoBehaviour
         else
         {
             bool showCredits = destination == Destination.Credits;
-            bool showOptions = destination == Destination.Volume || destination == Destination.Controls;
+            bool showOptions = destination == Destination.Volume || destination == Destination.Tutorial;
             if (events != null) events.SetSelectedGameObject(null);
             mainMenuPanel.SetActive(!showCredits && !showOptions);
             creditsPanel.SetActive(showCredits);
@@ -190,7 +190,7 @@ public class MainMenuController : MonoBehaviour
             {
                 returnFocus = button;
                 var backButton = optionsBack != null ? optionsBack.GetComponent<Selectable>() : null;
-                var selected = options.Open(destination == Destination.Controls, backButton);
+                var selected = options.Open(destination == Destination.Tutorial, backButton);
                 selection = selected != null ? selected.gameObject : null;
             }
             else if (showCredits)
